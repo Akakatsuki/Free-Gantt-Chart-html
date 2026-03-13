@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Chart Pro</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #f5f0eb;
+    --surface: #fffdf9;
+    --border: #e0d8cf;
+    --text: #2a2118;
+    --text-muted: #8a7a6a;
+    --accent: #ff6b6b;
+    --header-h: 100px;
+    --row-h: 44px;
+    --sidebar-w: 520px;
+    --candy-1: #ff6b9d;
+    --candy-2: #ffa07a;
+    --candy-3: #ffd166;
+    --candy-4: #a8e6cf;
+    --candy-5: #88d8ff;
+    --candy-6: #c9b1ff;
+    --candy-7: #ffb347;
+    --candy-8: #b5ead7;
+    --candy-9: #f7c59f;
+    --candy-10: #d4a5f5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    height: 56px;
+    background: var(--text);
+    color: var(--bg);
+    flex-shrink: 0;
+    z-index: 100;
+  }
+  #topbar h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+    color: #fff;
+    flex: 1;
+  }
+  #topbar h1 span { color: var(--candy-1); }
+
+  .tb-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .tb-btn:hover { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); }
+  .tb-btn.primary { background: var(--candy-1); border-color: var(--candy-1); color: #fff; }
+  .tb-btn.primary:hover { background: #ff4d8a; }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: var(--sidebar-w);
+    min-width: 180px;
+    max-width: 70vw;
+    background: var(--surface);
+    border-right: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+  }
+  #sidebar-resize {
+    position: absolute;
+    right: -4px;
+    top: 0; bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    z-index: 10;
+    background: transparent;
+  }
+  #sidebar-resize:hover, #sidebar-resize.dragging { background: var(--candy-1); opacity: 0.4; }
+
+  /* sidebar header row */
+  #sidebar-header {
+    display: grid;
+    grid-template-columns: 36px 1fr 90px 90px 64px;
+    gap: 0;
+    height: var(--row-h);
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+    background: #f0ebe3;
+  }
+  .sh-cell {
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .sh-cell:last-child { border-right: none; }
+
+  /* sidebar body */
+  #sidebar-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .task-row-side {
+    display: grid;
+    grid-template-columns: 36px 1fr 90px 90px 64px;
+    min-height: var(--row-h);
+    border-bottom: 1px solid var(--border);
+    cursor: grab;
+    transition: background 0.1s;
+    align-items: stretch;
+  }
+  .task-row-side:hover { background: #faf6f0; }
+  .task-row-side.dragging-row { opacity: 0.4; }
+  .task-row-side.drag-over { border-top: 2px solid var(--candy-1); }
+
+  .side-num {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: var(--text-muted);
+    border-right: 1px solid var(--border);
+    padding: 10px 0;
+  }
+  .side-name {
+    display: flex; align-items: flex-start;
+    padding: 10px 8px;
+    font-size: 12px;
+    border-right: 1px solid var(--border);
+    gap: 6px;
+  }
+  .side-name .color-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 2px;
+    cursor: pointer;
+  }
+  .side-name span {
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.5;
+    flex: 1;
+    cursor: pointer;
+  }
+  .side-date {
+    display: flex; align-items: center;
+    padding: 6px 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .side-dur {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    gap: 3px;
+  }
+  .del-btn {
+    display: none;
+    background: none;
+    border: none;
+    color: #e05555;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+    margin-left: auto;
+  }
+  .task-row-side:hover .del-btn { display: flex; align-items: center; }
+
+  /* ── CHART AREA ── */
+  #chart-wrap {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+  }
+  #chart-container {
+    position: relative;
+    min-height: 100%;
+  }
+
+  /* time header */
+  #time-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+  }
+  .th-years, .th-months, .th-days {
+    display: flex;
+    height: 26px;
+    border-bottom: 1px solid var(--border);
+  }
+  .th-years { height: 20px; background: #2a2118; }
+  .th-months { background: #3d3025; }
+  .th-days { height: 20px; background: #f0ebe3; }
+
+  .th-cell {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    border-right: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .th-years .th-cell { color: #ccc; font-weight: 600; font-size: 10px; letter-spacing: 1px; }
+  .th-months .th-cell { color: #aaa; font-size: 10px; letter-spacing: 0.5px; }
+  .th-days .th-cell { color: var(--text-muted); font-size: 9px; border-right-color: var(--border); }
+  .th-days .th-cell.weekend { background: #e8e2d8; }
+  .th-days .th-cell.today { background: var(--candy-1); color: white; font-weight: 600; }
+
+  /* chart rows */
+  #chart-rows {
+    position: relative;
+  }
+  .chart-row {
+    display: flex;
+    min-height: var(--row-h);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .chart-row:hover { background: rgba(0,0,0,0.015); }
+  .day-col {
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    height: 100%;
+  }
+  .day-col.weekend { background: rgba(0,0,0,0.025); }
+  .day-col.today-col { background: rgba(255,107,157,0.06); border-right-color: rgba(255,107,157,0.3); }
+
+  /* task bar */
+  .task-bar {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: calc(var(--row-h) - 14px);
+    border-radius: 6px;
+    display: flex; align-items: center;
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(0,0,0,0.7);
+    cursor: pointer;
+    user-select: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    transition: box-shadow 0.15s, filter 0.15s;
+    white-space: nowrap;
+    overflow: hidden;
+    z-index: 5;
+  }
+  .task-bar:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.2); filter: brightness(1.05); }
+  .task-bar.selected { outline: 2.5px solid rgba(0,0,0,0.4); }
+
+  /* resize handles */
+  .bar-handle-l, .bar-handle-r {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 8px;
+    cursor: ew-resize;
+    border-radius: 6px;
+    z-index: 6;
+  }
+  .bar-handle-l { left: 0; background: rgba(0,0,0,0.15); border-radius: 6px 0 0 6px; }
+  .bar-handle-r { right: 0; background: rgba(0,0,0,0.15); border-radius: 0 6px 6px 0; }
+
+  /* dependency arrows */
+  #dep-svg {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* today line */
+  #today-line {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: var(--candy-1);
+    opacity: 0.6;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(42,33,24,0.55);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.15s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 28px 32px;
+    width: 420px;
+    max-width: 95vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    animation: slideUp 0.2s;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    margin-bottom: 20px;
+    color: var(--text);
+  }
+
+  .form-group { margin-bottom: 16px; }
+  .form-group label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .form-group input, .form-group select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none;
+    border-color: var(--candy-1);
+  }
+  .form-group .hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .color-picker-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .color-swatch {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2.5px solid transparent;
+    transition: transform 0.1s;
+  }
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: var(--text); }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+    justify-content: flex-end;
+  }
+  .btn-cancel {
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--text-muted);
+  }
+  .btn-cancel:hover { background: var(--bg); }
+  .btn-confirm {
+    padding: 9px 20px;
+    border-radius: 8px;
+    border: none;
+    background: var(--candy-1);
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-confirm:hover { background: #ff4d8a; }
+
+  /* dep modal list */
+  .dep-task-list { max-height: 220px; overflow-y: auto; }
+  .dep-task-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.1s;
+    font-size: 13px;
+  }
+  .dep-task-item:hover { background: var(--bg); }
+  .dep-task-item input[type=checkbox] { accent-color: var(--candy-1); width: 15px; height: 15px; }
+
+  /* toast */
+  #toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--text);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 999;
+    transition: transform 0.3s;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── PRINT / PDF ── */
+  @media print {
+    #topbar { display: none; }
+    body { overflow: visible; height: auto; }
+    #main { overflow: visible; }
+    #chart-wrap { overflow: visible; }
+    #sidebar-resize { display: none; }
+  }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 200px; color: var(--text-muted); font-size: 13px; gap: 8px;
+  }
+  .empty-state .icon { font-size: 36px; opacity: 0.3; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>Gantt<span>Pro</span></h1>
+  <button class="tb-btn primary" onclick="openAddModal()">＋ Add Task</button>
+  <button class="tb-btn" onclick="openDepModal()">⛓ Dependencies</button>
+  <button class="tb-btn" onclick="exportJSON()">↓ Export JSON</button>
+  <button class="tb-btn" onclick="openImportModal()">↑ Import JSON</button>
+  <button class="tb-btn" onclick="exportPDF()">⎙ Export / Print</button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="sh-cell" style="justify-content:center">#</div>
+      <div class="sh-cell">Task Name</div>
+      <div class="sh-cell">Start</div>
+      <div class="sh-cell">End</div>
+      <div class="sh-cell" style="justify-content:center">Days</div>
+    </div>
+    <div id="sidebar-body"></div>
+    <div id="sidebar-resize"></div>
+  </div>
+
+  <!-- CHART -->
+  <div id="chart-wrap">
+    <div id="chart-container">
+      <div id="time-header">
+        <div class="th-years" id="th-years"></div>
+        <div class="th-months" id="th-months"></div>
+        <div class="th-days" id="th-days"></div>
+      </div>
+      <div id="chart-rows"></div>
+      <svg id="dep-svg"></svg>
+      <div id="today-line"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="task-modal" style="display:none" onclick="if(event.target===this)closeTaskModal()">
+  <div class="modal">
+    <h2 id="modal-title">Add Task</h2>
+    <div class="form-group">
+      <label>Task Name</label>
+      <input type="text" id="m-name" placeholder="e.g. Design Phase">
+    </div>
+    <div class="form-group">
+      <label>Start Date</label>
+      <input type="date" id="m-start" onchange="calcDuration()">
+    </div>
+    <div class="form-group">
+      <label>End Date</label>
+      <input type="date" id="m-end" onchange="calcDuration()">
+    </div>
+    <div class="form-group">
+      <label>Duration (auto)</label>
+      <input type="text" id="m-dur" readonly style="background:#ede8e0;color:var(--text-muted)">
+    </div>
+    <div class="form-group">
+      <label>Task Color</label>
+      <div class="color-picker-row" id="color-swatches"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeTaskModal()">Cancel</button>
+      <button class="btn-confirm" onclick="confirmTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEP MODAL -->
+<div class="modal-overlay" id="dep-modal" style="display:none" onclick="if(event.target===this)closeDepModal()">
+  <div class="modal">
+    <h2>Set Dependencies</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">Select a task, then check which tasks it depends on (must finish before it starts).</p>
+    <div class="form-group">
+      <label>Target Task</label>
+      <select id="dep-target-select" onchange="renderDepList()"></select>
+    </div>
+    <div class="form-group">
+      <label>Depends On (predecessors)</label>
+      <div class="dep-task-list" id="dep-task-list"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeDepModal()">Cancel</button>
+      <button class="btn-confirm" onclick="saveDepModal()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- JSON EXPORT MODAL -->
+<div class="modal-overlay" id="json-export-modal" style="display:none" onclick="if(event.target===this)document.getElementById('json-export-modal').style.display='none'">
+  <div class="modal" style="width:520px">
+    <h2>Export JSON</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Copy the JSON below and save it to a .json file to back up your chart.</p>
+    <textarea id="json-export-text" style="width:100%;height:240px;font-family:'DM Mono',monospace;font-size:11px;border:1.5px solid var(--border);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);resize:vertical;line-height:1.5" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('json-export-modal').style.display='none'">Close</button>
+      <button class="btn-confirm" onclick="copyJSON()">Copy to Clipboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- JSON IMPORT MODAL -->
+<div class="modal-overlay" id="json-import-modal" style="display:none" onclick="if(event.target===this)document.getElementById('json-import-modal').style.display='none'">
+  <div class="modal" style="width:520px">
+    <h2>Import JSON</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Paste your previously exported JSON here to restore a saved chart.</p>
+    <textarea id="json-import-text" style="width:100%;height:240px;font-family:'DM Mono',monospace;font-size:11px;border:1.5px solid var(--border);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);resize:vertical;line-height:1.5" placeholder='Paste JSON here...'></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('json-import-modal').style.display='none'">Cancel</button>
+      <button class="btn-confirm" onclick="confirmImport()">Load Chart</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF PREVIEW MODAL -->
+<div class="modal-overlay" id="pdf-modal" style="display:none" onclick="if(event.target===this)document.getElementById('pdf-modal').style.display='none'">
+  <div class="modal" style="width:92vw;max-width:1100px">
+    <h2>Export / Print Gantt Chart</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+      Right-click the image → <strong>Save image as…</strong> to save as PNG,&nbsp; or click <strong>Print / Save as PDF</strong> to open the print dialog and choose "Save as PDF".
+    </p>
+    <div style="overflow:auto;max-height:65vh;border:1.5px solid var(--border);border-radius:8px;background:#f0ebe3;text-align:center;padding:12px">
+      <img id="pdf-preview-img" style="max-width:100%;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.15)">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('pdf-modal').style.display='none'">Close</button>
+      <button class="btn-confirm" onclick="printChart()">🖨 Print / Save as PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- hidden iframe for print -->
+<iframe id="print-frame" style="display:none"></iframe>
+
+<div id="toast">Copied to clipboard</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const CANDY = ['#ff6b9d','#ffa07a','#ffd166','#a8e6cf','#88d8ff','#c9b1ff','#ffb347','#b5ead7','#f7c59f','#d4a5f5','#ff9ebc','#aef6c7'];
+const DAY_W = 28; // px per day
+
+let tasks = [];
+let deps = {}; // {taskId: [predecessorId,...]}
+let idCounter = 1;
+let viewStart = null; // Date
+let viewDays = 0;
+let editingId = null;
+let selectedColor = CANDY[0];
+
+// drag state
+let barDrag = null;
+let rowDrag = null;
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+function init() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  // Default 3 tasks
+  const t1s = new Date(today); t1s.setDate(t1s.getDate() - 5);
+  const t1e = new Date(t1s); t1e.setDate(t1e.getDate() + 9);
+
+  const t2s = new Date(t1e); t2s.setDate(t2s.getDate() + 1);
+  const t2e = new Date(t2s); t2e.setDate(t2e.getDate() + 6);
+
+  const t3s = new Date(t2s); t3s.setDate(t3s.getDate() + 3);
+  const t3e = new Date(t3s); t3e.setDate(t3e.getDate() + 11);
+
+  tasks = [
+    { id: idCounter++, name: 'Research & Planning', start: t1s, end: t1e, color: CANDY[0] },
+    { id: idCounter++, name: 'Design & Prototyping', start: t2s, end: t2e, color: CANDY[4] },
+    { id: idCounter++, name: 'Development Phase', start: t3s, end: t3e, color: CANDY[2] },
+  ];
+  deps = { [tasks[1].id]: [tasks[0].id] };
+
+  render();
+  setupSidebarResize();
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════
+function computeViewRange() {
+  if (!tasks.length) {
+    const t = new Date(); t.setDate(t.getDate() - 7);
+    viewStart = t; viewDays = 60; return;
+  }
+  let minD = tasks[0].start, maxD = tasks[0].end;
+  tasks.forEach(t => {
+    if (t.start < minD) minD = t.start;
+    if (t.end > maxD) maxD = t.end;
+  });
+  const pad = 14;
+  viewStart = new Date(minD); viewStart.setDate(viewStart.getDate() - pad);
+  viewStart.setHours(0,0,0,0);
+  const diff = Math.ceil((maxD - viewStart) / 86400000) + pad;
+  viewDays = Math.max(diff, 60);
+}
+
+function render() {
+  computeViewRange();
+  renderHeader();
+  renderSidebar();
+  renderChartRows();
+  renderDeps();
+  renderTodayLine();
+  // sync sidebar row heights to match chart rows (for long names)
+  requestAnimationFrame(syncRowHeights);
+}
+
+function syncRowHeights() {
+  const sideRows = document.querySelectorAll('.task-row-side');
+  const chartRows = document.querySelectorAll('.chart-row');
+  sideRows.forEach((sRow, i) => {
+    const h = sRow.offsetHeight;
+    if (chartRows[i]) chartRows[i].style.height = h + 'px';
+  });
+  // also update dep svg height
+  const total = Array.from(sideRows).reduce((sum, r) => sum + r.offsetHeight, 0);
+  const svg = document.getElementById('dep-svg');
+  if (svg) svg.style.height = total + 'px';
+  renderDepsAligned();
+}
+
+function renderDepsAligned() {
+  // re-render dep lines using actual row positions
+  const svg = document.getElementById('dep-svg');
+  svg.innerHTML = '';
+
+  const sideRows = document.querySelectorAll('.task-row-side');
+  // compute cumulative y centers
+  const yCenters = [];
+  let cumY = 0;
+  sideRows.forEach(r => {
+    yCenters.push(cumY + r.offsetHeight / 2);
+    cumY += r.offsetHeight;
+  });
+
+  Object.entries(deps).forEach(([targetId, preds]) => {
+    preds.forEach(predId => {
+      const ti = tasks.findIndex(t => t.id == targetId);
+      const pi = tasks.findIndex(t => t.id == predId);
+      if (ti < 0 || pi < 0) return;
+
+      const pred = tasks[pi], targ = tasks[ti];
+      const predEndOff = (Math.round((pred.end - viewStart) / 86400000) + 1) * DAY_W;
+      const targStartOff = Math.round((targ.start - viewStart) / 86400000) * DAY_W;
+
+      const x1 = predEndOff, y1 = yCenters[pi];
+      const x2 = targStartOff, y2 = yCenters[ti];
+      const mid = (x1 + x2) / 2;
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke','rgba(42,33,24,0.35)');
+      path.setAttribute('stroke-width','1.5');
+      path.setAttribute('stroke-dasharray','5,3');
+      path.setAttribute('marker-end','url(#arrow)');
+      svg.appendChild(path);
+    });
+  });
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','arrow');
+  marker.setAttribute('markerWidth','8'); marker.setAttribute('markerHeight','8');
+  marker.setAttribute('refX','6'); marker.setAttribute('refY','3');
+  marker.setAttribute('orient','auto');
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg','path');
+  arrowPath.setAttribute('d','M0,0 L0,6 L8,3 z');
+  arrowPath.setAttribute('fill','rgba(42,33,24,0.45)');
+  marker.appendChild(arrowPath); defs.appendChild(marker);
+  svg.insertBefore(defs, svg.firstChild);
+}
+
+function renderHeader() {
+  const yearsEl = document.getElementById('th-years');
+  const monthsEl = document.getElementById('th-months');
+  const daysEl = document.getElementById('th-days');
+  yearsEl.innerHTML = ''; monthsEl.innerHTML = ''; daysEl.innerHTML = '';
+
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // group by year
+  let yearGroups = [], monthGroups = [];
+  let curYear = null, curMonth = null;
+  let yearCount = 0, monthCount = 0;
+
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const y = d.getFullYear(), m = d.getMonth();
+    if (curYear !== y) {
+      if (curYear !== null) yearGroups.push({ y: curYear, count: yearCount });
+      curYear = y; yearCount = 0;
+    }
+    yearCount++;
+    if (curMonth !== `${y}-${m}`) {
+      if (curMonth !== null) monthGroups.push({ m: curMonth, label: new Date(d.getFullYear(), d.getMonth()-1,1).toLocaleString('en',{month:'short'})+' '+d.getFullYear(), count: monthCount });
+      curMonth = `${y}-${m}`;
+      monthCount = 0;
+    }
+    monthCount++;
+  }
+  yearGroups.push({ y: curYear, count: yearCount });
+  monthGroups.push({ m: curMonth, label: '', count: monthCount });
+
+  // rebuild month labels properly
+  monthGroups = [];
+  curMonth = null; monthCount = 0;
+  let mLabel = '';
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if (curMonth !== key) {
+      if (curMonth !== null) monthGroups.push({ label: mLabel, count: monthCount });
+      curMonth = key; monthCount = 0;
+      mLabel = d.toLocaleString('en', { month: 'short' }) + " '" + String(d.getFullYear()).slice(2);
+    }
+    monthCount++;
+  }
+  monthGroups.push({ label: mLabel, count: monthCount });
+
+  yearGroups.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'th-cell';
+    el.style.width = (g.count * DAY_W) + 'px';
+    el.textContent = g.y;
+    yearsEl.appendChild(el);
+  });
+  monthGroups.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'th-cell';
+    el.style.width = (g.count * DAY_W) + 'px';
+    el.textContent = g.count >= 3 ? g.label : '';
+    monthsEl.appendChild(el);
+  });
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const wd = d.getDay();
+    const el = document.createElement('div');
+    el.className = 'th-cell';
+    if (wd === 0 || wd === 6) el.classList.add('weekend');
+    if (d.getTime() === today.getTime()) el.classList.add('today');
+    el.style.width = DAY_W + 'px';
+    el.textContent = d.getDate();
+    daysEl.appendChild(el);
+  }
+
+  // set chart container width
+  const totalW = viewDays * DAY_W;
+  document.getElementById('chart-container').style.minWidth = totalW + 'px';
+}
+
+function renderSidebar() {
+  const body = document.getElementById('sidebar-body');
+  body.innerHTML = '';
+  if (!tasks.length) {
+    body.innerHTML = '<div class="empty-state"><div class="icon">📋</div><div>No tasks yet. Add one!</div></div>';
+    return;
+  }
+  tasks.forEach((t, idx) => {
+    const row = document.createElement('div');
+    row.className = 'task-row-side';
+    row.dataset.id = t.id;
+    row.draggable = true;
+
+    const dur = Math.round((t.end - t.start) / 86400000) + 1;
+    row.innerHTML = `
+      <div class="side-num">${idx + 1}</div>
+      <div class="side-name">
+        <div class="color-dot" style="background:${t.color}" title="Change color" onclick="quickColorPick(${t.id}, event)"></div>
+        <span title="${t.name}" ondblclick="quickEditName(${t.id})">${t.name}</span>
+        <button class="del-btn" onclick="deleteTask(${t.id})" title="Delete">✕</button>
+      </div>
+      <div class="side-date">${fmtDate(t.start)}</div>
+      <div class="side-date">${fmtDate(t.end)}</div>
+      <div class="side-dur">${dur}d</div>
+    `;
+
+    // row drag for reorder
+    row.addEventListener('dragstart', e => {
+      rowDrag = t.id;
+      row.classList.add('dragging-row');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragend', () => {
+      rowDrag = null;
+      row.classList.remove('dragging-row');
+      document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (rowDrag && rowDrag !== t.id) row.classList.add('drag-over');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      row.classList.remove('drag-over');
+      if (!rowDrag || rowDrag === t.id) return;
+      const fromIdx = tasks.findIndex(x => x.id === rowDrag);
+      const toIdx = tasks.findIndex(x => x.id === t.id);
+      const [moved] = tasks.splice(fromIdx, 1);
+      tasks.splice(toIdx, 0, moved);
+      render();
+    });
+
+    // click name to edit
+    row.querySelector('span').addEventListener('click', () => openEditModal(t.id));
+
+    body.appendChild(row);
+  });
+}
+
+function renderChartRows() {
+  const container = document.getElementById('chart-rows');
+  container.innerHTML = '';
+
+  const totalW = viewDays * DAY_W;
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // background columns
+  tasks.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'chart-row';
+    row.dataset.id = t.id;
+    row.style.width = totalW + 'px';
+
+    for (let i = 0; i < viewDays; i++) {
+      const d = new Date(viewStart); d.setDate(d.getDate() + i);
+      const wd = d.getDay();
+      const col = document.createElement('div');
+      col.className = 'day-col';
+      if (wd === 0 || wd === 6) col.classList.add('weekend');
+      if (d.getTime() === today.getTime()) col.classList.add('today-col');
+      col.style.width = DAY_W + 'px';
+      row.appendChild(col);
+    }
+
+    // task bar
+    const bar = createBar(t);
+    row.appendChild(bar);
+
+    container.appendChild(row);
+  });
+
+  // svg overlay size
+  const svg = document.getElementById('dep-svg');
+  svg.style.width = totalW + 'px';
+  svg.style.height = (tasks.length * 44) + 'px';
+}
+
+function createBar(t) {
+  const bar = document.createElement('div');
+  bar.className = 'task-bar';
+  bar.dataset.id = t.id;
+
+  const startOff = Math.round((t.start - viewStart) / 86400000);
+  const durDays = Math.round((t.end - t.start) / 86400000) + 1;
+  bar.style.left = (startOff * DAY_W) + 'px';
+  bar.style.width = (durDays * DAY_W - 4) + 'px';
+  bar.style.background = t.color;
+
+  bar.innerHTML = `
+    <div class="bar-handle-l" data-id="${t.id}" data-side="l"></div>
+    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none">${t.name}</span>
+    <div class="bar-handle-r" data-id="${t.id}" data-side="r"></div>
+  `;
+
+  // click to edit
+  bar.addEventListener('click', e => {
+    if (e.target.classList.contains('bar-handle-l') || e.target.classList.contains('bar-handle-r')) return;
+    openEditModal(t.id);
+  });
+
+  // drag to move
+  bar.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('bar-handle-l') || e.target.classList.contains('bar-handle-r')) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const origStart = new Date(t.start);
+    const origEnd = new Date(t.end);
+    barDrag = true;
+
+    const onMove = ev => {
+      const dx = ev.clientX - startX;
+      const daysDelta = Math.round(dx / DAY_W);
+      const ns = new Date(origStart); ns.setDate(ns.getDate() + daysDelta);
+      const ne = new Date(origEnd); ne.setDate(ne.getDate() + daysDelta);
+      t.start = ns; t.end = ne;
+      render();
+    };
+    const onUp = () => {
+      barDrag = false;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+
+  // handle resize
+  bar.querySelectorAll('.bar-handle-l, .bar-handle-r').forEach(h => {
+    h.addEventListener('mousedown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const side = h.dataset.side;
+      const startX = e.clientX;
+      const origStart = new Date(t.start);
+      const origEnd = new Date(t.end);
+
+      const onMove = ev => {
+        const dx = ev.clientX - startX;
+        const daysDelta = Math.round(dx / DAY_W);
+        if (side === 'l') {
+          const ns = new Date(origStart); ns.setDate(ns.getDate() + daysDelta);
+          if (ns < t.end) { t.start = ns; }
+        } else {
+          const ne = new Date(origEnd); ne.setDate(ne.getDate() + daysDelta);
+          if (ne > t.start) { t.end = ne; }
+        }
+        render();
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+
+  return bar;
+}
+
+function renderDeps() {
+  const svg = document.getElementById('dep-svg');
+  svg.innerHTML = '';
+
+  const rowH = 44;
+
+  Object.entries(deps).forEach(([targetId, preds]) => {
+    preds.forEach(predId => {
+      const ti = tasks.findIndex(t => t.id == targetId);
+      const pi = tasks.findIndex(t => t.id == predId);
+      if (ti < 0 || pi < 0) return;
+
+      const pred = tasks[pi], targ = tasks[ti];
+      const predEndOff = (Math.round((pred.end - viewStart) / 86400000) + 1) * DAY_W;
+      const targStartOff = Math.round((targ.start - viewStart) / 86400000) * DAY_W;
+
+      const x1 = predEndOff;
+      const y1 = pi * rowH + rowH / 2;
+      const x2 = targStartOff;
+      const y2 = ti * rowH + rowH / 2;
+
+      const mid = (x1 + x2) / 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke','rgba(42,33,24,0.35)');
+      path.setAttribute('stroke-width','1.5');
+      path.setAttribute('stroke-dasharray','5,3');
+      path.setAttribute('marker-end','url(#arrow)');
+      svg.appendChild(path);
+    });
+  });
+
+  // arrowhead marker
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','arrow');
+  marker.setAttribute('markerWidth','8');
+  marker.setAttribute('markerHeight','8');
+  marker.setAttribute('refX','6');
+  marker.setAttribute('refY','3');
+  marker.setAttribute('orient','auto');
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg','path');
+  arrowPath.setAttribute('d','M0,0 L0,6 L8,3 z');
+  arrowPath.setAttribute('fill','rgba(42,33,24,0.45)');
+  marker.appendChild(arrowPath);
+  defs.appendChild(marker);
+  svg.insertBefore(defs, svg.firstChild);
+}
+
+function renderTodayLine() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const off = Math.round((today - viewStart) / 86400000);
+  const line = document.getElementById('today-line');
+  if (off >= 0 && off < viewDays) {
+    line.style.left = (off * DAY_W + DAY_W / 2) + 'px';
+    line.style.display = 'block';
+    line.style.top = '66px'; // after header
+  } else {
+    line.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODAL: ADD / EDIT TASK
+// ═══════════════════════════════════════════════════════
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add Task';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const end = new Date(today); end.setDate(end.getDate() + 6);
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-start').value = toInputDate(today);
+  document.getElementById('m-end').value = toInputDate(end);
+  selectedColor = CANDY[tasks.length % CANDY.length];
+  buildColorSwatches();
+  calcDuration();
+  document.getElementById('task-modal').style.display = 'flex';
+  document.getElementById('m-name').focus();
+}
+
+function openEditModal(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Edit Task';
+  document.getElementById('m-name').value = t.name;
+  document.getElementById('m-start').value = toInputDate(t.start);
+  document.getElementById('m-end').value = toInputDate(t.end);
+  selectedColor = t.color;
+  buildColorSwatches();
+  calcDuration();
+  document.getElementById('task-modal').style.display = 'flex';
+  document.getElementById('m-name').focus();
+}
+
+function buildColorSwatches() {
+  const wrap = document.getElementById('color-swatches');
+  wrap.innerHTML = '';
+  CANDY.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (c === selectedColor ? ' selected' : '');
+    sw.style.background = c;
+    sw.title = c;
+    sw.onclick = () => {
+      selectedColor = c;
+      wrap.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('selected', s.style.background === c));
+    };
+    wrap.appendChild(sw);
+  });
+  // custom color input
+  const customWrap = document.createElement('label');
+  customWrap.style.cssText = 'display:flex;align-items:center;cursor:pointer;';
+  const colorInput = document.createElement('input');
+  colorInput.type = 'color';
+  colorInput.value = selectedColor;
+  colorInput.style.cssText = 'width:28px;height:28px;border-radius:50%;border:2px solid var(--border);cursor:pointer;padding:0;';
+  colorInput.title = 'Custom color';
+  colorInput.oninput = () => {
+    selectedColor = colorInput.value;
+    wrap.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  };
+  customWrap.appendChild(colorInput);
+  wrap.appendChild(customWrap);
+}
+
+function calcDuration() {
+  const s = document.getElementById('m-start').value;
+  const e = document.getElementById('m-end').value;
+  if (s && e) {
+    const sd = new Date(s), ed = new Date(e);
+    const d = Math.round((ed - sd) / 86400000) + 1;
+    document.getElementById('m-dur').value = d > 0 ? d + ' days' : 'Invalid range';
+  } else {
+    document.getElementById('m-dur').value = '—';
+  }
+}
+
+function confirmTask() {
+  const name = document.getElementById('m-name').value.trim();
+  const start = new Date(document.getElementById('m-start').value);
+  const end = new Date(document.getElementById('m-end').value);
+  if (!name) { showToast('Please enter a task name'); return; }
+  if (isNaN(start) || isNaN(end) || end < start) { showToast('Invalid dates'); return; }
+
+  if (editingId) {
+    const t = tasks.find(x => x.id === editingId);
+    t.name = name; t.start = start; t.end = end; t.color = selectedColor;
+  } else {
+    tasks.push({ id: idCounter++, name, start, end, color: selectedColor });
+  }
+  closeTaskModal();
+  render();
+}
+
+function closeTaskModal() {
+  document.getElementById('task-modal').style.display = 'none';
+  editingId = null;
+}
+
+// ═══════════════════════════════════════════════════════
+//  QUICK ACTIONS
+// ═══════════════════════════════════════════════════════
+function quickEditName(id) {
+  openEditModal(id);
+}
+
+function quickColorPick(id, e) {
+  e.stopPropagation();
+  openEditModal(id);
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  delete deps[id];
+  Object.keys(deps).forEach(k => {
+    deps[k] = deps[k].filter(pid => pid !== id);
+    if (!deps[k].length) delete deps[k];
+  });
+  render();
+}
+
+// ═══════════════════════════════════════════════════════
+//  DEPENDENCY MODAL
+// ═══════════════════════════════════════════════════════
+function openDepModal() {
+  const sel = document.getElementById('dep-target-select');
+  sel.innerHTML = tasks.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  renderDepList();
+  document.getElementById('dep-modal').style.display = 'flex';
+}
+
+function renderDepList() {
+  const targetId = parseInt(document.getElementById('dep-target-select').value);
+  const list = document.getElementById('dep-task-list');
+  const currentDeps = deps[targetId] || [];
+  list.innerHTML = '';
+  tasks.filter(t => t.id !== targetId).forEach(t => {
+    const item = document.createElement('div');
+    item.className = 'dep-task-item';
+    const checked = currentDeps.includes(t.id);
+    item.innerHTML = `
+      <input type="checkbox" id="dep-cb-${t.id}" value="${t.id}" ${checked ? 'checked' : ''}>
+      <div style="width:10px;height:10px;border-radius:50%;background:${t.color};flex-shrink:0"></div>
+      <label for="dep-cb-${t.id}" style="cursor:pointer;flex:1">${t.name}</label>
+    `;
+    list.appendChild(item);
+  });
+  if (!tasks.filter(t => t.id !== targetId).length) {
+    list.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:8px">No other tasks available.</div>';
+  }
+}
+
+function saveDepModal() {
+  const targetId = parseInt(document.getElementById('dep-target-select').value);
+  const checked = [...document.querySelectorAll('#dep-task-list input[type=checkbox]:checked')].map(cb => parseInt(cb.value));
+  if (checked.length) deps[targetId] = checked;
+  else delete deps[targetId];
+  closeDepModal();
+  render();
+}
+
+function closeDepModal() {
+  document.getElementById('dep-modal').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  IMPORT / EXPORT
+// ═══════════════════════════════════════════════════════
+function exportJSON() {
+  const data = {
+    tasks: tasks.map(t => ({ ...t, start: t.start.toISOString(), end: t.end.toISOString() })),
+    deps,
+    idCounter
+  };
+  document.getElementById('json-export-text').value = JSON.stringify(data, null, 2);
+  document.getElementById('json-export-modal').style.display = 'flex';
+}
+
+function copyJSON() {
+  const ta = document.getElementById('json-export-text');
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast('Copied to clipboard!');
+  } catch {
+    showToast('Select all text and copy manually (Ctrl+A, Ctrl+C)');
+  }
+}
+
+function openImportModal() {
+  document.getElementById('json-import-text').value = '';
+  document.getElementById('json-import-modal').style.display = 'flex';
+  document.getElementById('json-import-text').focus();
+}
+
+function confirmImport() {
+  const raw = document.getElementById('json-import-text').value.trim();
+  if (!raw) { showToast('Please paste JSON first'); return; }
+  try {
+    const data = JSON.parse(raw);
+    tasks = (data.tasks || []).map(t => ({ ...t, start: new Date(t.start), end: new Date(t.end) }));
+    deps = data.deps || {};
+    idCounter = data.idCounter || tasks.length + 1;
+    document.getElementById('json-import-modal').style.display = 'none';
+    render();
+    showToast('Chart imported successfully!');
+  } catch {
+    showToast('Invalid JSON — please check the content');
+  }
+}
+
+async function exportPDF() {
+  showToast('Rendering chart…');
+
+  // Build canvas
+  const canvas = buildChartCanvas();
+  const imgData = canvas.toDataURL('image/png');
+
+  // Show in modal
+  document.getElementById('pdf-preview-img').src = imgData;
+  document.getElementById('pdf-modal').style.display = 'flex';
+}
+
+function printChart() {
+  const imgData = document.getElementById('pdf-preview-img').src;
+  const iframe = document.getElementById('print-frame');
+  iframe.style.display = 'block';
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#fff; }
+    img { width:100%; display:block; }
+    @page { margin: 8mm; size: auto; }
+  </style></head><body><img src="${imgData}"></body></html>`);
+  doc.close();
+  iframe.contentWindow.focus();
+  iframe.contentWindow.print();
+  setTimeout(() => { iframe.style.display = 'none'; }, 2000);
+}
+
+function wrapText(ctx, text, maxWidth) {
+  // split text into lines that fit within maxWidth
+  const words = text.split('');
+  const lines = [];
+  let line = '';
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function buildChartCanvas() {
+  const totalW = viewDays * DAY_W;
+  const headerH = 66;
+  const baseRowH = 44;
+  const sideW = 480;
+  const nameColX = 52;
+  const nameColW = 160; // available width for task name text
+  const lineH = 16;
+  const vPad = 10;
+
+  // ── Phase 1: measure each row's required height based on wrapped name ──
+  const offCtx = document.createElement('canvas').getContext('2d');
+  offCtx.font = '12px monospace';
+
+  const rowHeights = tasks.map(t => {
+    const lines = wrapText(offCtx, t.name, nameColW);
+    const textH = lines.length * lineH;
+    return Math.max(baseRowH, textH + vPad * 2);
+  });
+
+  // cumulative y positions for each task row (in chart area)
+  const rowY = []; // y offset within chart rows area (after headerH)
+  let cumY = 0;
+  rowHeights.forEach(h => { rowY.push(cumY); cumY += h; });
+  const totalRowsH = cumY;
+  const totalH = headerH + totalRowsH + 10;
+
+  // ── Phase 2: draw ──
+  const dpr = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = (sideW + totalW) * dpr;
+  canvas.height = totalH * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // Background
+  ctx.fillStyle = '#fffdf9';
+  ctx.fillRect(0, 0, sideW + totalW, totalH);
+
+  // ── Sidebar header ──
+  ctx.fillStyle = '#f0ebe3';
+  ctx.fillRect(0, 0, sideW, baseRowH);
+  ctx.font = '500 10px monospace';
+  ctx.fillStyle = '#8a7a6a';
+  const colXs = [6, 52, 224, 316, 406];
+  const colLabels = ['#', 'Task Name', 'Start', 'End', 'Days'];
+  colLabels.forEach((label, i) => ctx.fillText(label, colXs[i], baseRowH / 2 + 4));
+
+  // ── Sidebar rows ──
+  tasks.forEach((t, idx) => {
+    const rh = rowHeights[idx];
+    const y = headerH + rowY[idx];
+
+    // row bg
+    ctx.fillStyle = idx % 2 === 0 ? '#fffdf9' : '#faf6f0';
+    ctx.fillRect(0, y, sideW, rh);
+
+    const dur = Math.round((t.end - t.start) / 86400000) + 1;
+    const midY = y + rh / 2;
+
+    // index number
+    ctx.fillStyle = '#8a7a6a';
+    ctx.font = '11px monospace';
+    ctx.fillText(String(idx + 1), 10, midY + 4);
+
+    // color dot (top-aligned with first line of text)
+    ctx.beginPath();
+    ctx.arc(42, y + vPad + lineH / 2, 5, 0, Math.PI * 2);
+    ctx.fillStyle = t.color;
+    ctx.fill();
+
+    // task name — wrapped
+    ctx.fillStyle = '#2a2118';
+    ctx.font = '12px monospace';
+    const lines = wrapText(ctx, t.name, nameColW);
+    lines.forEach((line, li) => {
+      ctx.fillText(line, nameColX, y + vPad + li * lineH + 12);
+    });
+
+    // dates & duration — vertically centered
+    ctx.fillStyle = '#8a7a6a';
+    ctx.font = '11px monospace';
+    ctx.fillText(fmtDate(t.start), colXs[2], midY + 4);
+    ctx.fillText(fmtDate(t.end),   colXs[3], midY + 4);
+    ctx.fillText(dur + 'd',         colXs[4], midY + 4);
+  });
+
+  // ── Sidebar grid lines ──
+  ctx.strokeStyle = '#e0d8cf'; ctx.lineWidth = 1;
+  // vertical divider between sidebar and chart
+  ctx.beginPath(); ctx.moveTo(sideW, 0); ctx.lineTo(sideW, totalH); ctx.stroke();
+  // header bottom
+  ctx.beginPath(); ctx.moveTo(0, baseRowH); ctx.lineTo(sideW, baseRowH); ctx.stroke();
+  // row separators
+  tasks.forEach((t, idx) => {
+    const y = headerH + rowY[idx] + rowHeights[idx];
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(sideW, y); ctx.stroke();
+  });
+  // column dividers
+  [220, 312, 400].forEach(cx => {
+    ctx.beginPath(); ctx.moveTo(cx, baseRowH); ctx.lineTo(cx, totalH); ctx.stroke();
+  });
+
+  // ── Chart header ──
+  const ox = sideW;
+  ctx.fillStyle = '#2a2118'; ctx.fillRect(ox, 0, totalW, 20);
+  ctx.fillStyle = '#3d3025'; ctx.fillRect(ox, 20, totalW, 26);
+  ctx.fillStyle = '#f0ebe3'; ctx.fillRect(ox, 46, totalW, 20);
+
+  // year groups
+  let yearGroups = [], curY2 = null, yc2 = 0;
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    if (curY2 !== d.getFullYear()) {
+      if (curY2 !== null) yearGroups.push({ y: curY2, count: yc2 });
+      curY2 = d.getFullYear(); yc2 = 0;
+    }
+    yc2++;
+  }
+  yearGroups.push({ y: curY2, count: yc2 });
+  ctx.fillStyle = '#ccc'; ctx.font = '600 10px monospace';
+  let xp = ox;
+  yearGroups.forEach(g => { ctx.fillText(g.y, xp + 6, 14); xp += g.count * DAY_W; });
+
+  // month groups
+  let mGroups = [], curM = null, mc = 0, ml = '';
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const key = d.getFullYear() + '-' + d.getMonth();
+    if (curM !== key) {
+      if (curM !== null) mGroups.push({ label: ml, count: mc });
+      curM = key; mc = 0;
+      ml = d.toLocaleString('en', { month: 'short' }) + " '" + String(d.getFullYear()).slice(2);
+    }
+    mc++;
+  }
+  mGroups.push({ label: ml, count: mc });
+  ctx.fillStyle = '#aaa'; ctx.font = '10px monospace';
+  xp = ox;
+  mGroups.forEach(g => { if (g.count >= 3) ctx.fillText(g.label, xp + 4, 38); xp += g.count * DAY_W; });
+
+  // ── Day columns + grid ──
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const wd = d.getDay();
+    const dx = ox + i * DAY_W;
+
+    if (wd === 0 || wd === 6) {
+      ctx.fillStyle = 'rgba(0,0,0,0.04)';
+      ctx.fillRect(dx, headerH, DAY_W, totalRowsH);
+      ctx.fillStyle = '#e8e2d8';
+      ctx.fillRect(dx, 46, DAY_W, 20);
+    }
+    if (d.getTime() === today.getTime()) {
+      ctx.fillStyle = '#ff6b9d';
+      ctx.fillRect(dx, 46, DAY_W, 20);
+    }
+
+    ctx.fillStyle = d.getTime() === today.getTime() ? '#fff' : '#8a7a6a';
+    ctx.font = '9px monospace';
+    const dayStr = String(d.getDate());
+    const tw = ctx.measureText(dayStr).width;
+    ctx.fillText(dayStr, dx + (DAY_W - tw) / 2, 60);
+
+    ctx.strokeStyle = '#e0d8cf'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(dx + DAY_W, headerH); ctx.lineTo(dx + DAY_W, totalH); ctx.stroke();
+  }
+
+  // chart row separators
+  tasks.forEach((t, idx) => {
+    const y = headerH + rowY[idx] + rowHeights[idx];
+    ctx.strokeStyle = '#e0d8cf'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + totalW, y); ctx.stroke();
+  });
+
+  // ── Task bars ──
+  tasks.forEach((t, idx) => {
+    const rh = rowHeights[idx];
+    const ry = headerH + rowY[idx];
+    const startOff = Math.round((t.start - viewStart) / 86400000);
+    const dur = Math.round((t.end - t.start) / 86400000) + 1;
+    const barH = Math.min(30, rh - 14);
+    const bx = ox + startOff * DAY_W + 2;
+    const by = ry + (rh - barH) / 2;
+    const bw = dur * DAY_W - 4;
+
+    ctx.shadowColor = 'rgba(0,0,0,0.15)';
+    ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+    roundRect(ctx, bx, by, bw, barH, 6);
+    ctx.fillStyle = t.color; ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+    // bar label
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.font = '500 11px monospace';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(bx + 2, by, bw - 4, barH); ctx.clip();
+    ctx.fillText(t.name, bx + 8, by + barH / 2 + 4);
+    ctx.restore();
+  });
+
+  // ── Dependency arrows ──
+  Object.entries(deps).forEach(([targetId, preds]) => {
+    preds.forEach(predId => {
+      const ti = tasks.findIndex(t => t.id == targetId);
+      const pi = tasks.findIndex(t => t.id == predId);
+      if (ti < 0 || pi < 0) return;
+      const pred = tasks[pi], targ = tasks[ti];
+      const x1 = ox + (Math.round((pred.end - viewStart) / 86400000) + 1) * DAY_W;
+      const y1 = headerH + rowY[pi] + rowHeights[pi] / 2;
+      const x2 = ox + Math.round((targ.start - viewStart) / 86400000) * DAY_W;
+      const y2 = headerH + rowY[ti] + rowHeights[ti] / 2;
+      const mid = (x1 + x2) / 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.bezierCurveTo(mid, y1, mid, y2, x2, y2);
+      ctx.strokeStyle = 'rgba(42,33,24,0.4)'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2); ctx.lineTo(x2 - 7, y2 - 4); ctx.lineTo(x2 - 7, y2 + 4);
+      ctx.closePath(); ctx.fillStyle = 'rgba(42,33,24,0.4)'; ctx.fill();
+    });
+  });
+
+  // ── Today line ──
+  const todayOff = Math.round((today - viewStart) / 86400000);
+  if (todayOff >= 0 && todayOff < viewDays) {
+    const lx = ox + todayOff * DAY_W + DAY_W / 2;
+    ctx.strokeStyle = 'rgba(255,107,157,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lx, headerH); ctx.lineTo(lx, totalH); ctx.stroke();
+  }
+
+  return canvas;
+}
+
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SIDEBAR RESIZE
+// ═══════════════════════════════════════════════════════
+function setupSidebarResize() {
+  const handle = document.getElementById('sidebar-resize');
+  const sidebar = document.getElementById('sidebar');
+  let dragging = false, startX = 0, startW = 0;
+
+  handle.addEventListener('mousedown', e => {
+    dragging = true;
+    startX = e.clientX;
+    startW = sidebar.offsetWidth;
+    handle.classList.add('dragging');
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const newW = Math.max(180, Math.min(window.innerWidth * 0.7, startW + e.clientX - startX));
+    sidebar.style.width = newW + 'px';
+    document.documentElement.style.setProperty('--sidebar-w', newW + 'px');
+  });
+  document.addEventListener('mouseup', () => {
+    if (dragging) { dragging = false; handle.classList.remove('dragging'); }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════
+function fmtDate(d) {
+  if (!(d instanceof Date)) return '—';
+  return d.toLocaleDateString('en', { month: 'short', day: 'numeric', year: '2-digit' });
+}
+
+function toInputDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeTaskModal();
+    closeDepModal();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    if (document.getElementById('task-modal').style.display !== 'none') confirmTask();
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+//  START
+// ═══════════════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>

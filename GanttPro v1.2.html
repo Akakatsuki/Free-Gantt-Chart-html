@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Chart Pro</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #f5f0eb; --surface: #fffdf9; --border: #e0d8cf;
+    --text: #2a2118; --text-muted: #8a7a6a;
+    --row-h: 44px; --sidebar-w: 540px;
+    --candy-1: #ff6b9d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text);
+    overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+
+  /* TOP BAR */
+  #topbar { display: flex; align-items: center; gap: 10px; padding: 0 16px;
+    height: 54px; background: var(--text); color: var(--bg); flex-shrink: 0; z-index: 100; }
+  #topbar h1 { font-family:'Syne',sans-serif; font-weight:800; font-size:17px;
+    color:#fff; flex:1; letter-spacing:-0.5px; }
+  #topbar h1 span { color: var(--candy-1); }
+  .tb-btn { display:flex; align-items:center; gap:5px; padding:6px 12px; border-radius:6px;
+    border:1.5px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.08);
+    color:#fff; font-family:'DM Mono',monospace; font-size:11.5px; cursor:pointer;
+    transition:all 0.15s; white-space:nowrap; }
+  .tb-btn:hover { background:rgba(255,255,255,0.18); border-color:rgba(255,255,255,0.35); }
+  .tb-btn.primary { background:var(--candy-1); border-color:var(--candy-1); }
+  .tb-btn.primary:hover { background:#ff4d8a; }
+  .tb-sep { width:1px; height:28px; background:rgba(255,255,255,0.15); flex-shrink:0; }
+
+  /* MAIN */
+  #main { display:flex; flex:1; overflow:hidden; }
+
+  /* SIDEBAR */
+  #sidebar { width:var(--sidebar-w); min-width:180px; max-width:70vw;
+    background:var(--surface); border-right:2px solid var(--border);
+    display:flex; flex-direction:column; overflow:hidden; flex-shrink:0; position:relative; }
+  #sidebar-resize { position:absolute; right:-4px; top:0; bottom:0; width:8px;
+    cursor:col-resize; z-index:10; }
+  #sidebar-resize:hover, #sidebar-resize.dragging { background:var(--candy-1); opacity:0.4; }
+  #sidebar-header { display:grid; grid-template-columns:44px 1fr 88px 88px 56px;
+    height:var(--row-h); border-bottom:2px solid var(--border); flex-shrink:0; background:#f0ebe3; }
+  .sh-cell { display:flex; align-items:center; padding:0 6px; font-size:10px;
+    font-weight:500; text-transform:uppercase; letter-spacing:0.7px; color:var(--text-muted);
+    border-right:1px solid var(--border); overflow:hidden; }
+  .sh-cell:last-child { border-right:none; }
+  #sidebar-body { flex:1; overflow-y:auto; overflow-x:hidden; }
+
+  /* GROUP ROW */
+  .group-row { display:grid; grid-template-columns:44px 1fr 88px 88px 56px;
+    min-height:var(--row-h); border-bottom:2px solid var(--border);
+    background:#f0ebe3; align-items:stretch; position:relative; }
+  .group-row:hover { background:#e8e2d8; }
+  .group-row.drag-over { border-top:2px solid var(--candy-1); }
+  .group-toggle { display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:var(--text-muted); border-right:1px solid var(--border);
+    cursor:pointer; user-select:none; gap:2px; padding:0 4px; }
+  .group-toggle:hover { color:var(--text); }
+  .group-name-cell { display:flex; align-items:flex-start; padding:8px 6px;
+    border-right:1px solid var(--border); gap:5px; }
+  .group-name-cell span { font-size:12px; font-weight:600; color:var(--text);
+    word-break:break-word; line-height:1.4; flex:1; cursor:pointer; }
+  .group-name-cell span:hover { color:var(--candy-1); }
+  .group-meta { display:flex; align-items:center; padding:4px 6px; font-size:11px;
+    color:var(--text-muted); border-right:1px solid var(--border); white-space:nowrap; }
+  .group-dur { display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:var(--text-muted); flex-direction:column; gap:2px; }
+  .show-bar-cb { display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; }
+  .show-bar-cb input { accent-color:var(--candy-1); width:13px; height:13px; cursor:pointer; }
+  .show-bar-cb label { font-size:8px; color:var(--text-muted); cursor:pointer; }
+  .grp-del-btn { display:none; background:none; border:none; color:#e05555;
+    cursor:pointer; font-size:13px; padding:0 3px; }
+  .group-row:hover .grp-del-btn { display:flex; align-items:center; }
+  .grp-add-task-btn { display:none; background:none; border:none; color:var(--candy-1);
+    cursor:pointer; font-size:12px; padding:0 3px; }
+  .group-row:hover .grp-add-task-btn { display:flex; align-items:center; }
+
+  /* TASK ROW */
+  .task-row-side { display:grid; grid-template-columns:44px 1fr 88px 88px 56px;
+    min-height:var(--row-h); border-bottom:1px solid var(--border);
+    cursor:grab; transition:background 0.1s; align-items:stretch; }
+  .task-row-side:hover { background:#faf6f0; }
+  .task-row-side.dragging-row { opacity:0.4; }
+  .task-row-side.drag-over { border-top:2px solid var(--candy-1); }
+  .task-row-side.indented .side-name { padding-left:18px; }
+  .side-num { display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:var(--text-muted); border-right:1px solid var(--border); padding:8px 0; }
+  .side-name { display:flex; align-items:flex-start; padding:8px 6px;
+    font-size:12px; border-right:1px solid var(--border); gap:5px; }
+  .side-name .color-dot { width:10px; height:10px; border-radius:50%;
+    flex-shrink:0; margin-top:2px; cursor:pointer; }
+  .side-name span { white-space:normal; word-break:break-word; line-height:1.45;
+    flex:1; cursor:pointer; }
+  .side-date { display:flex; align-items:center; padding:4px 6px; font-size:11px;
+    color:var(--text-muted); border-right:1px solid var(--border); white-space:nowrap; }
+  .side-dur { display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:var(--text-muted); }
+  .del-btn { display:none; background:none; border:none; color:#e05555;
+    cursor:pointer; font-size:13px; padding:0 3px; margin-left:auto; }
+  .task-row-side:hover .del-btn { display:flex; align-items:center; }
+
+  /* CHART */
+  #chart-wrap { flex:1; overflow:auto; position:relative; }
+  #chart-container { position:relative; min-height:100%; }
+  #time-header { position:sticky; top:0; z-index:20; background:var(--surface);
+    border-bottom:2px solid var(--border); }
+  .th-years,.th-months,.th-days { display:flex; height:26px; border-bottom:1px solid var(--border); }
+  .th-years  { height:20px; background:#2a2118; }
+  .th-months { background:#3d3025; }
+  .th-days   { height:20px; background:#f0ebe3; }
+  .th-cell { display:flex; align-items:center; justify-content:center; font-size:10px;
+    border-right:1px solid rgba(255,255,255,0.1); flex-shrink:0; overflow:hidden; white-space:nowrap; }
+  .th-years .th-cell  { color:#ccc; font-weight:600; letter-spacing:1px; }
+  .th-months .th-cell { color:#aaa; }
+  .th-days .th-cell   { color:var(--text-muted); font-size:9px; border-right-color:var(--border); }
+  .th-days .th-cell.weekend { background:#e8e2d8; }
+  .th-days .th-cell.today   { background:var(--candy-1); color:#fff; font-weight:600; }
+
+  #chart-rows { position:relative; }
+  .chart-row { display:flex; min-height:var(--row-h); border-bottom:1px solid var(--border);
+    position:relative; }
+  .chart-row:hover { background:rgba(0,0,0,0.012); }
+  .chart-row.group-chart-row { border-bottom:2px solid var(--border); background:#f8f4ee; }
+  .day-col { flex-shrink:0; border-right:1px solid var(--border); height:100%; }
+  .day-col.weekend { background:rgba(0,0,0,0.025); }
+  .day-col.today-col { background:rgba(255,107,157,0.06); border-right-color:rgba(255,107,157,0.3); }
+
+  /* TASK BAR */
+  .task-bar { position:absolute; top:50%; transform:translateY(-50%);
+    height:calc(var(--row-h) - 14px); border-radius:6px; display:flex; align-items:center;
+    padding:0 10px; font-size:11px; font-weight:500; color:rgba(0,0,0,0.7); cursor:pointer;
+    user-select:none; box-shadow:0 2px 6px rgba(0,0,0,0.12);
+    transition:box-shadow 0.15s,filter 0.15s; white-space:nowrap; overflow:hidden; z-index:5; }
+  .task-bar:hover { box-shadow:0 4px 12px rgba(0,0,0,0.2); filter:brightness(1.05); }
+  .bar-handle-l,.bar-handle-r { position:absolute; top:0; bottom:0; width:8px;
+    cursor:ew-resize; z-index:6; }
+  .bar-handle-l { left:0; background:rgba(0,0,0,0.15); border-radius:6px 0 0 6px; }
+  .bar-handle-r { right:0; background:rgba(0,0,0,0.15); border-radius:0 6px 6px 0; }
+
+  /* GROUP SUMMARY BAR */
+  .group-bar { position:absolute; top:50%; transform:translateY(-50%);
+    height:10px; z-index:5; pointer-events:none; }
+  .group-bar-fill { position:absolute; top:0; bottom:0; left:8px; right:8px;
+    border-radius:2px; opacity:0.35; }
+  .group-bar-cap-l,.group-bar-cap-r { position:absolute; top:-5px; bottom:-5px;
+    width:4px; border-radius:2px; opacity:0.7; }
+  .group-bar-cap-l { left:0; }
+  .group-bar-cap-r { right:0; }
+  .group-bar-label { position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    font-size:10px; font-weight:600; color:rgba(0,0,0,0.55); white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+
+  /* DEP SVG / TODAY LINE */
+  #dep-svg { position:absolute; top:0; left:0; pointer-events:none; z-index:4; }
+  #today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--candy-1);
+    opacity:0.6; z-index:6; pointer-events:none; }
+
+  /* MODALS */
+  .modal-overlay { position:fixed; inset:0; background:rgba(42,33,24,0.55);
+    backdrop-filter:blur(4px); z-index:200; display:flex; align-items:center;
+    justify-content:center; animation:fadeIn 0.15s; }
+  @keyframes fadeIn { from{opacity:0}to{opacity:1} }
+  .modal { background:var(--surface); border-radius:14px; padding:26px 30px;
+    width:420px; max-width:95vw; box-shadow:0 20px 60px rgba(0,0,0,0.25);
+    animation:slideUp 0.2s; max-height:90vh; overflow-y:auto; }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1} }
+  .modal h2 { font-family:'Syne',sans-serif; font-weight:700; font-size:19px;
+    margin-bottom:18px; color:var(--text); }
+  .form-group { margin-bottom:14px; }
+  .form-group label { display:block; font-size:11px; text-transform:uppercase;
+    letter-spacing:0.8px; color:var(--text-muted); margin-bottom:5px; }
+  .form-group input,.form-group select { width:100%; padding:8px 11px;
+    border:1.5px solid var(--border); border-radius:8px;
+    font-family:'DM Mono',monospace; font-size:13px; background:var(--bg);
+    color:var(--text); transition:border-color 0.15s; }
+  .form-group input:focus,.form-group select:focus { outline:none; border-color:var(--candy-1); }
+  .color-picker-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .color-swatch { width:26px; height:26px; border-radius:50%; cursor:pointer;
+    border:2.5px solid transparent; transition:transform 0.1s; }
+  .color-swatch:hover { transform:scale(1.15); }
+  .color-swatch.selected { border-color:var(--text); }
+  .modal-actions { display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
+  .btn-cancel { padding:8px 16px; border-radius:8px; border:1.5px solid var(--border);
+    background:transparent; font-family:'DM Mono',monospace; font-size:13px;
+    cursor:pointer; color:var(--text-muted); }
+  .btn-cancel:hover { background:var(--bg); }
+  .btn-confirm { padding:8px 18px; border-radius:8px; border:none;
+    background:var(--candy-1); color:#fff; font-family:'DM Mono',monospace;
+    font-size:13px; font-weight:500; cursor:pointer; }
+  .btn-confirm:hover { background:#ff4d8a; }
+  .dep-task-list { max-height:210px; overflow-y:auto; }
+  .dep-task-item { display:flex; align-items:center; gap:10px; padding:7px 9px;
+    border-radius:7px; cursor:pointer; font-size:13px; }
+  .dep-task-item:hover { background:var(--bg); }
+  .dep-task-item input[type=checkbox] { accent-color:var(--candy-1); width:14px; height:14px; }
+
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(60px);
+    background:var(--text); color:#fff; padding:9px 18px; border-radius:8px;
+    font-size:13px; z-index:999; transition:transform 0.3s; pointer-events:none; }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+  .empty-state { display:flex; flex-direction:column; align-items:center;
+    justify-content:center; height:200px; color:var(--text-muted); font-size:13px; gap:8px; }
+  .empty-state .icon { font-size:36px; opacity:0.3; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>Gantt<span>Pro</span></h1>
+  <button class="tb-btn primary" onclick="openAddModal()">＋ Task</button>
+  <button class="tb-btn" style="background:rgba(168,230,207,0.18);border-color:rgba(168,230,207,0.35)" onclick="openAddGroupModal()">⊞ Group</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="openDepModal()">⛓ Dependencies</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="undoAction()" title="Undo (Ctrl+Z)">↩ Undo</button>
+  <button class="tb-btn" onclick="redoAction()" title="Redo (Ctrl+Y)">↪ Redo</button>
+  <div class="tb-sep"></div>
+  <div style="display:flex;align-items:center;gap:5px;color:rgba(255,255,255,0.7)">
+    <button class="tb-btn" onclick="zoomOut()" title="Zoom out (Ctrl+scroll down)" style="padding:5px 10px;font-size:14px;line-height:1">−</button>
+    <span id="zoom-label" style="min-width:34px;text-align:center;font-size:11px;color:rgba(255,255,255,0.7)">100%</span>
+    <button class="tb-btn" onclick="zoomIn()"  title="Zoom in (Ctrl+scroll up)"   style="padding:5px 10px;font-size:14px;line-height:1">＋</button>
+  </div>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="exportJSON()">↓ Export JSON</button>
+  <button class="tb-btn" onclick="openImportModal()">↑ Import JSON</button>
+  <button class="tb-btn" onclick="exportPDF()">⎙ Export / Print</button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="sh-cell" style="justify-content:center">#</div>
+      <div class="sh-cell">Name</div>
+      <div class="sh-cell">Start</div>
+      <div class="sh-cell">End</div>
+      <div class="sh-cell" style="justify-content:center">Days</div>
+    </div>
+    <div id="sidebar-body"></div>
+    <div id="sidebar-resize"></div>
+  </div>
+
+  <div id="chart-wrap">
+    <div id="chart-container">
+      <div id="time-header">
+        <div class="th-years"  id="th-years"></div>
+        <div class="th-months" id="th-months"></div>
+        <div class="th-days"   id="th-days"></div>
+      </div>
+      <div id="chart-rows"></div>
+      <svg id="dep-svg"></svg>
+      <div id="today-line"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT TASK MODAL -->
+<div class="modal-overlay" id="task-modal" style="display:none" onclick="if(event.target===this)closeTaskModal()">
+  <div class="modal">
+    <h2 id="modal-title">Add Task</h2>
+    <div class="form-group">
+      <label>Task Name</label>
+      <input type="text" id="m-name" placeholder="e.g. Design Phase">
+    </div>
+    <div class="form-group">
+      <label>Group (optional)</label>
+      <select id="m-group"></select>
+    </div>
+    <div class="form-group">
+      <label>Start Date</label>
+      <input type="date" id="m-start" onchange="calcDuration()">
+    </div>
+    <div class="form-group">
+      <label>End Date</label>
+      <input type="date" id="m-end" onchange="calcDuration()">
+    </div>
+    <div class="form-group">
+      <label>Duration (auto)</label>
+      <input type="text" id="m-dur" readonly style="background:#ede8e0;color:var(--text-muted)">
+    </div>
+    <div class="form-group">
+      <label>Task Color</label>
+      <div class="color-picker-row" id="color-swatches"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeTaskModal()">Cancel</button>
+      <button class="btn-confirm" onclick="confirmTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT GROUP MODAL -->
+<div class="modal-overlay" id="group-modal" style="display:none" onclick="if(event.target===this)closeGroupModal()">
+  <div class="modal">
+    <h2 id="gmodal-title">Add Group</h2>
+    <div class="form-group">
+      <label>Group Name</label>
+      <input type="text" id="gm-name" placeholder="e.g. 1. Preparation">
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="gm-showbar" style="accent-color:var(--candy-1);width:15px;height:15px;cursor:pointer">
+      <label for="gm-showbar" style="font-size:13px;text-transform:none;letter-spacing:0;color:var(--text);cursor:pointer">
+        Show summary bar in Gantt chart
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeGroupModal()">Cancel</button>
+      <button class="btn-confirm" onclick="confirmGroup()">Save Group</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEP MODAL -->
+<div class="modal-overlay" id="dep-modal" style="display:none" onclick="if(event.target===this)closeDepModal()">
+  <div class="modal">
+    <h2>Set Dependencies</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Select a task, then check which tasks it must wait for.</p>
+    <div class="form-group">
+      <label>Target Task</label>
+      <select id="dep-target-select" onchange="renderDepList()"></select>
+    </div>
+    <div class="form-group">
+      <label>Depends On (predecessors)</label>
+      <div class="dep-task-list" id="dep-task-list"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeDepModal()">Cancel</button>
+      <button class="btn-confirm" onclick="saveDepModal()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- JSON EXPORT MODAL -->
+<div class="modal-overlay" id="json-export-modal" style="display:none" onclick="if(event.target===this)document.getElementById('json-export-modal').style.display='none'">
+  <div class="modal" style="width:520px">
+    <h2>Export JSON</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Copy the JSON and save it as a .json file.</p>
+    <textarea id="json-export-text" style="width:100%;height:240px;font-family:'DM Mono',monospace;font-size:11px;border:1.5px solid var(--border);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);resize:vertical;line-height:1.5" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('json-export-modal').style.display='none'">Close</button>
+      <button class="btn-confirm" onclick="copyJSON()">Copy to Clipboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- JSON IMPORT MODAL -->
+<div class="modal-overlay" id="json-import-modal" style="display:none" onclick="if(event.target===this)document.getElementById('json-import-modal').style.display='none'">
+  <div class="modal" style="width:520px">
+    <h2>Import JSON</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Paste your saved JSON here.</p>
+    <textarea id="json-import-text" style="width:100%;height:240px;font-family:'DM Mono',monospace;font-size:11px;border:1.5px solid var(--border);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);resize:vertical;line-height:1.5" placeholder="Paste JSON here..."></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('json-import-modal').style.display='none'">Cancel</button>
+      <button class="btn-confirm" onclick="confirmImport()">Load Chart</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF PREVIEW MODAL -->
+<div class="modal-overlay" id="pdf-modal" style="display:none" onclick="if(event.target===this)document.getElementById('pdf-modal').style.display='none'">
+  <div class="modal" style="width:92vw;max-width:1100px">
+    <h2>Export / Print</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+      Right-click → <strong>Save image as…</strong> for PNG, or click <strong>Print / Save as PDF</strong>.
+    </p>
+    <div style="overflow:auto;max-height:65vh;border:1.5px solid var(--border);border-radius:8px;background:#f0ebe3;text-align:center;padding:10px">
+      <img id="pdf-preview-img" style="max-width:100%;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.15)">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="document.getElementById('pdf-modal').style.display='none'">Close</button>
+      <button class="btn-confirm" onclick="printChart()">🖨 Print / Save as PDF</button>
+    </div>
+  </div>
+</div>
+
+<iframe id="print-frame" style="display:none"></iframe>
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+const CANDY = ['#ff6b9d','#ffa07a','#ffd166','#a8e6cf','#88d8ff','#c9b1ff','#ffb347','#b5ead7','#f7c59f','#d4a5f5','#ff9ebc','#aef6c7'];
+const DAY_W_DEFAULT = 28;
+const ZOOM_STEPS = [8,10,12,16,20,24,28,34,40,50,60,72,80];
+let DAY_W = DAY_W_DEFAULT;
+
+let tasks  = [];   // [{id,name,start,end,color,groupId}]
+let groups = [];   // [{id,name,collapsed,showBar}]
+let deps   = {};   // {taskId:[predId,...]}
+let idCounter = 1;
+let viewStart = null;
+let viewDays  = 0;
+let editingId  = null;
+let editingGid = null;
+let selectedColor = CANDY[0];
+let rowDrag = null; // {type:'task'|'group', id}
+
+// Undo / Redo
+const UNDO_LIMIT = 50;
+let undoStack = [];
+let redoStack = [];
+
+// Auto-save
+const STORAGE_KEY = 'ganttpro_v1';
+let _lastSavedJSON = '';
+let _dirty = false;
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+function init() {
+  if (!loadFromStorage()) loadDemoData();
+  render();
+  setupSidebarResize();
+}
+
+function loadDemoData() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = (offset, dur) => {
+    const s = new Date(today); s.setDate(s.getDate() + offset);
+    const e = new Date(s); e.setDate(e.getDate() + dur - 1);
+    return [s, e];
+  };
+  groups = [
+    { id: idCounter++, name: '1. Preparation',  collapsed: false, showBar: true  },
+    { id: idCounter++, name: '2. Execution',     collapsed: false, showBar: true  },
+  ];
+  const [g1, g2] = [groups[0].id, groups[1].id];
+  const dates = [d(-8,7), d(-3,5), d(2,8), d(5,6), d(10,9)];
+  tasks = [
+    { id:idCounter++, name:'Research & Planning',   start:dates[0][0], end:dates[0][1], color:CANDY[0],  groupId:g1 },
+    { id:idCounter++, name:'Collect Materials',     start:dates[1][0], end:dates[1][1], color:CANDY[4],  groupId:g1 },
+    { id:idCounter++, name:'Development Phase',     start:dates[2][0], end:dates[2][1], color:CANDY[2],  groupId:g2 },
+    { id:idCounter++, name:'Testing & QA',          start:dates[3][0], end:dates[3][1], color:CANDY[5],  groupId:g2 },
+    { id:idCounter++, name:'Launch & Review',       start:dates[4][0], end:dates[4][1], color:CANDY[1],  groupId:null },
+  ];
+  deps = { [tasks[2].id]: [tasks[1].id] };
+}
+
+// ═══════════════════════════════════════════
+//  BUILD ROWS — unified ordered list
+// ═══════════════════════════════════════════
+// Returns array of visible row descriptors in display order.
+// type:'group' = group header row
+// type:'task'  = task row (may be indented if has groupId)
+function buildRows() {
+  const rows = [];
+  const usedTaskIds = new Set();
+
+  // Numbered group index for label
+  let gIdx = 0;
+  groups.forEach(g => {
+    gIdx++;
+    const children = tasks.filter(t => t.groupId === g.id);
+    rows.push({ type:'group', group:g, gNum:gIdx, children });
+    if (!g.collapsed) {
+      let cIdx = 0;
+      children.forEach(t => {
+        cIdx++;
+        usedTaskIds.add(t.id);
+        rows.push({ type:'task', task:t, label:`${gIdx}.${cIdx}`, indented:true });
+      });
+    } else {
+      children.forEach(t => usedTaskIds.add(t.id));
+    }
+  });
+
+  // Ungrouped tasks
+  let uIdx = gIdx;
+  tasks.filter(t => !t.groupId).forEach(t => {
+    uIdx++;
+    rows.push({ type:'task', task:t, label:`${uIdx}`, indented:false });
+  });
+
+  return rows;
+}
+
+// Chart rows = sidebar rows minus group rows that have showBar=false
+function buildChartRowItems() {
+  return buildRows().filter(row =>
+    row.type === 'task' || (row.type === 'group' && row.group.showBar)
+  );
+}
+
+// ═══════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════
+function computeViewRange() {
+  if (!tasks.length && !groups.length) {
+    const t = new Date(); t.setDate(t.getDate() - 7);
+    viewStart = t; viewDays = 60; return;
+  }
+  let minD = null, maxD = null;
+  tasks.forEach(t => {
+    if (!minD || t.start < minD) minD = t.start;
+    if (!maxD || t.end   > maxD) maxD = t.end;
+  });
+  if (!minD) { const t = new Date(); t.setHours(0,0,0,0); minD = maxD = t; }
+  const pad = 14;
+  viewStart = new Date(minD); viewStart.setDate(viewStart.getDate() - pad);
+  viewStart.setHours(0,0,0,0);
+  const diff = Math.ceil((maxD - viewStart) / 86400000) + pad;
+  viewDays = Math.max(diff, 60);
+}
+
+function render() {
+  computeViewRange();
+  renderHeader();
+  renderSidebar();
+  renderChartRows();
+  renderDeps();
+  renderTodayLine();
+  requestAnimationFrame(syncRowHeights);
+  markDirty();
+}
+
+// ─── sync sidebar and chart row heights ───
+function syncRowHeights() {
+  const sideRows = document.querySelectorAll('#sidebar-body > .task-row-side, #sidebar-body > .group-row');
+
+  // Build lookup: 'task-{id}' or 'group-{gid}' -> chart row element
+  const chartMap = {};
+  document.querySelectorAll('.chart-row').forEach(cr => {
+    if (cr.dataset.id)  chartMap['task-'  + cr.dataset.id]  = cr;
+    if (cr.dataset.gid) chartMap['group-' + cr.dataset.gid] = cr;
+  });
+
+  sideRows.forEach(sr => {
+    const key = sr.dataset.gid ? 'group-' + sr.dataset.gid
+               : sr.dataset.id ? 'task-'  + sr.dataset.id : null;
+    if (key && chartMap[key]) chartMap[key].style.height = sr.offsetHeight + 'px';
+  });
+
+  const total = Array.from(sideRows).reduce((s, r) => s + r.offsetHeight, 0);
+  const svg = document.getElementById('dep-svg');
+  if (svg) svg.style.height = total + 'px';
+  renderDepsAligned();
+}
+
+function renderDepsAligned() {
+  const svg = document.getElementById('dep-svg');
+  svg.innerHTML = '';
+
+  const sideRows = document.querySelectorAll('#sidebar-body > .task-row-side, #sidebar-body > .group-row');
+  // Build map: taskId -> cumulative y center
+  const yCenters = {};
+  const rows = buildRows();
+  let cumY = 0;
+  let domIdx = 0;
+  rows.forEach(row => {
+    const h = sideRows[domIdx] ? sideRows[domIdx].offsetHeight : 44;
+    if (row.type === 'task') {
+      yCenters[row.task.id] = cumY + h / 2;
+    }
+    cumY += h;
+    domIdx++;
+  });
+
+  Object.entries(deps).forEach(([targetId, preds]) => {
+    preds.forEach(predId => {
+      const y1 = yCenters[predId],   y2 = yCenters[targetId];
+      const pred = tasks.find(t => t.id == predId);
+      const targ = tasks.find(t => t.id == targetId);
+      if (y1 == null || y2 == null || !pred || !targ) return;
+
+      const x1 = (Math.round((pred.end - viewStart) / 86400000) + 1) * DAY_W;
+      const x2 =  Math.round((targ.start - viewStart) / 86400000) * DAY_W;
+      const mid = (x1 + x2) / 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke','rgba(42,33,24,0.35)');
+      path.setAttribute('stroke-width','1.5');
+      path.setAttribute('stroke-dasharray','5,3');
+      path.setAttribute('marker-end','url(#arrow)');
+      svg.appendChild(path);
+    });
+  });
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','arrow'); marker.setAttribute('markerWidth','8');
+  marker.setAttribute('markerHeight','8'); marker.setAttribute('refX','6');
+  marker.setAttribute('refY','3'); marker.setAttribute('orient','auto');
+  const ap = document.createElementNS('http://www.w3.org/2000/svg','path');
+  ap.setAttribute('d','M0,0 L0,6 L8,3 z');
+  ap.setAttribute('fill','rgba(42,33,24,0.45)');
+  marker.appendChild(ap); defs.appendChild(marker);
+  svg.insertBefore(defs, svg.firstChild);
+}
+
+// ─── header height helper ───
+function getHeaderH() {
+  // < 12px/day → hide day row → 46px; otherwise full 66px
+  return DAY_W < 12 ? 46 : 66;
+}
+
+// ─── time header ───
+function renderHeader() {
+  const yearsEl = document.getElementById('th-years');
+  const monthsEl = document.getElementById('th-months');
+  const daysEl = document.getElementById('th-days');
+  yearsEl.innerHTML = ''; monthsEl.innerHTML = ''; daysEl.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  let curY = null, yc = 0, yearGroups = [];
+  let curM = null, mc = 0, ml = '', monthGroups = [];
+
+  for (let i = 0; i < viewDays; i++) {
+    const d = new Date(viewStart); d.setDate(d.getDate() + i);
+    const y = d.getFullYear();
+    if (curY !== y) { if (curY !== null) yearGroups.push({y:curY,count:yc}); curY = y; yc = 0; }
+    yc++;
+    const key = y + '-' + d.getMonth();
+    if (curM !== key) {
+      if (curM !== null) monthGroups.push({label:ml,count:mc});
+      curM = key; mc = 0;
+      ml = d.toLocaleString('en',{month:'short'}) + " '" + String(y).slice(2);
+    }
+    mc++;
+  }
+  yearGroups.push({y:curY,count:yc});
+  monthGroups.push({label:ml,count:mc});
+
+  yearGroups.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'th-cell'; el.style.width = (g.count * DAY_W) + 'px';
+    el.textContent = g.y; yearsEl.appendChild(el);
+  });
+  monthGroups.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'th-cell'; el.style.width = (g.count * DAY_W) + 'px';
+    const minLabelPx = 28;
+    el.textContent = (g.count * DAY_W) >= minLabelPx ? g.label : '';
+    monthsEl.appendChild(el);
+  });
+  // day row: only render when zoomed in enough
+  const daysRow = document.getElementById('th-days');
+  if (DAY_W < 12) {
+    // hide day row entirely
+    daysRow.style.display = 'none';
+  } else {
+    daysRow.style.display = 'flex';
+    for (let i = 0; i < viewDays; i++) {
+      const d = new Date(viewStart); d.setDate(d.getDate() + i);
+      const wd = d.getDay();
+      const el = document.createElement('div');
+      el.className = 'th-cell';
+      if (wd === 0 || wd === 6) el.classList.add('weekend');
+      if (d.getTime() === today.getTime()) el.classList.add('today');
+      el.style.width = DAY_W + 'px';
+      // at mid zoom show only Mondays and 1st of month; otherwise all
+      if (DAY_W >= 20) {
+        el.textContent = d.getDate();
+      } else {
+        // show 1, 8, 15, 22, 29 to reduce clutter
+        el.textContent = (d.getDate() === 1 || d.getDate() % 7 === 1) ? d.getDate() : '';
+      }
+      daysEl.appendChild(el);
+    }
+  }
+  document.getElementById('chart-container').style.minWidth = (viewDays * DAY_W) + 'px';
+}
+
+// ─── SIDEBAR ───
+function renderSidebar() {
+  const body = document.getElementById('sidebar-body');
+  body.innerHTML = '';
+  const rows = buildRows();
+
+  if (!rows.length) {
+    body.innerHTML = '<div class="empty-state"><div class="icon">📋</div><div>No tasks yet. Add one!</div></div>';
+    return;
+  }
+
+  rows.forEach(row => {
+    if (row.type === 'group') {
+      body.appendChild(makeGroupRow(row));
+    } else {
+      body.appendChild(makeTaskRow(row));
+    }
+  });
+}
+
+function makeGroupRow(row) {
+  const g = row.group;
+  const children = row.children;
+
+  // Compute group span
+  let minS = null, maxE = null;
+  children.forEach(t => {
+    if (!minS || t.start < minS) minS = t.start;
+    if (!maxE || t.end   > maxE) maxE = t.end;
+  });
+  const dur = (minS && maxE) ? (Math.round((maxE - minS) / 86400000) + 1) : '—';
+  const startStr = minS ? fmtDate(minS) : '—';
+  const endStr   = maxE ? fmtDate(maxE) : '—';
+
+  const el = document.createElement('div');
+  el.className = 'group-row';
+  el.dataset.gid = g.id;
+  el.draggable = true;
+
+  el.innerHTML = `
+    <div class="group-toggle" title="${g.collapsed ? 'Expand' : 'Collapse'}" onclick="toggleGroup(${g.id})">
+      ${g.collapsed ? '▶' : '▼'}
+    </div>
+    <div class="group-name-cell">
+      <span title="Click to edit" onclick="openEditGroupModal(${g.id})">${escHtml(g.name)}</span>
+      <button class="grp-add-task-btn" title="Add task to this group" onclick="openAddModalInGroup(${g.id})">＋</button>
+      <button class="grp-del-btn" title="Delete group" onclick="deleteGroup(${g.id})">✕</button>
+    </div>
+    <div class="group-meta">${startStr}</div>
+    <div class="group-meta">${endStr}</div>
+    <div class="group-dur">
+      <div class="show-bar-cb">
+        <input type="checkbox" id="showbar-${g.id}" ${g.showBar ? 'checked' : ''}
+          onchange="toggleGroupBar(${g.id}, this.checked)" title="Show summary bar in Gantt">
+      </div>
+      <span style="font-size:10px;color:var(--text-muted)">${typeof dur === 'number' ? dur + 'd' : dur}</span>
+    </div>
+  `;
+
+  // group drag reorder
+  el.addEventListener('dragstart', e => {
+    rowDrag = { type:'group', id:g.id };
+    el.classList.add('dragging-row');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragend', () => {
+    rowDrag = null; el.classList.remove('dragging-row');
+    document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+  });
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (rowDrag && rowDrag.id !== g.id) el.classList.add('drag-over');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag-over');
+    if (!rowDrag) return;
+    if (rowDrag.type === 'group') {
+      const fi = groups.findIndex(x => x.id === rowDrag.id);
+      const ti = groups.findIndex(x => x.id === g.id);
+      saveSnapshot();
+      const [moved] = groups.splice(fi, 1);
+      groups.splice(ti, 0, moved);
+      render();
+    } else {
+      // drop task onto group header -> assign to that group
+      const t = tasks.find(x => x.id === rowDrag.id);
+      if (t) { saveSnapshot(); t.groupId = g.id; render(); }
+    }
+  });
+  return el;
+}
+
+function makeTaskRow(row) {
+  const t = row.task;
+  const dur = Math.round((t.end - t.start) / 86400000) + 1;
+
+  const el = document.createElement('div');
+  el.className = 'task-row-side' + (row.indented ? ' indented' : '');
+  el.dataset.id = t.id;
+  el.draggable = true;
+
+  el.innerHTML = `
+    <div class="side-num">${row.label}</div>
+    <div class="side-name">
+      <div class="color-dot" style="background:${t.color}" onclick="openEditModal(${t.id})"></div>
+      <span onclick="openEditModal(${t.id})" title="${escHtml(t.name)}">${escHtml(t.name)}</span>
+      <button class="del-btn" onclick="deleteTask(${t.id})">✕</button>
+    </div>
+    <div class="side-date">${fmtDate(t.start)}</div>
+    <div class="side-date">${fmtDate(t.end)}</div>
+    <div class="side-dur">${dur}d</div>
+  `;
+
+  el.addEventListener('dragstart', e => {
+    rowDrag = { type:'task', id:t.id };
+    el.classList.add('dragging-row');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragend', () => {
+    rowDrag = null; el.classList.remove('dragging-row');
+    document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+  });
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (rowDrag && !(rowDrag.type === 'task' && rowDrag.id === t.id))
+      el.classList.add('drag-over');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag-over');
+    if (!rowDrag || rowDrag.type !== 'task' || rowDrag.id === t.id) return;
+    const fi = tasks.findIndex(x => x.id === rowDrag.id);
+    const ti = tasks.findIndex(x => x.id === t.id);
+    saveSnapshot();
+    const [moved] = tasks.splice(fi, 1);
+    // also copy groupId from target's group
+    moved.groupId = t.groupId;
+    tasks.splice(ti, 0, moved);
+    render();
+  });
+
+  return el;
+}
+
+// ─── CHART ROWS ───
+function renderChartRows() {
+  const container = document.getElementById('chart-rows');
+  container.innerHTML = '';
+  const totalW = viewDays * DAY_W;
+  const today  = new Date(); today.setHours(0,0,0,0);
+  const rows = buildChartRowItems();
+
+  rows.forEach(row => {
+    const cr = document.createElement('div');
+    cr.className = 'chart-row';
+    cr.style.width = totalW + 'px';
+
+    if (row.type === 'group') {
+      cr.classList.add('group-chart-row');
+      cr.dataset.gid = row.group.id;
+    } else {
+      cr.dataset.id = row.task.id;
+    }
+
+    // bg day columns
+    for (let i = 0; i < viewDays; i++) {
+      const d = new Date(viewStart); d.setDate(d.getDate() + i);
+      const wd = d.getDay();
+      const col = document.createElement('div');
+      col.className = 'day-col';
+      if (wd === 0 || wd === 6) col.classList.add('weekend');
+      if (d.getTime() === today.getTime()) col.classList.add('today-col');
+      col.style.width = DAY_W + 'px';
+      cr.appendChild(col);
+    }
+
+    if (row.type === 'group') {
+      const bar = createGroupBar(row.group, row.children);
+      if (bar) cr.appendChild(bar);
+    } else {
+      cr.appendChild(createBar(row.task));
+    }
+
+    container.appendChild(cr);
+  });
+
+  const svg = document.getElementById('dep-svg');
+  svg.style.width  = totalW + 'px';
+  svg.style.height = (rows.length * 44) + 'px';
+}
+
+function createGroupBar(g, children) {
+  if (!g.showBar || !children.length) return null;
+  let minS = null, maxE = null;
+  children.forEach(t => {
+    if (!minS || t.start < minS) minS = t.start;
+    if (!maxE || t.end   > maxE) maxE = t.end;
+  });
+  if (!minS) return null;
+
+  // pick a color: blend of children's colors or use first
+  const color = children[0].color;
+
+  const bar = document.createElement('div');
+  bar.className = 'group-bar';
+  const startOff = Math.round((minS - viewStart) / 86400000);
+  const durDays  = Math.round((maxE - minS) / 86400000) + 1;
+  bar.style.left  = (startOff * DAY_W) + 'px';
+  bar.style.width = (durDays  * DAY_W - 4) + 'px';
+
+  bar.innerHTML = `
+    <div class="group-bar-fill" style="background:${color}"></div>
+    <div class="group-bar-cap-l" style="background:${color}"></div>
+    <div class="group-bar-cap-r" style="background:${color}"></div>
+    <div class="group-bar-label">${escHtml(g.name)}</div>
+  `;
+  return bar;
+}
+
+function createBar(t) {
+  const bar = document.createElement('div');
+  bar.className = 'task-bar';
+  bar.dataset.id = t.id;
+  const startOff = Math.round((t.start - viewStart) / 86400000);
+  const durDays  = Math.round((t.end - t.start) / 86400000) + 1;
+  bar.style.left  = (startOff * DAY_W) + 'px';
+  bar.style.width = (durDays  * DAY_W - 4) + 'px';
+  bar.style.background = t.color;
+
+  bar.innerHTML = `
+    <div class="bar-handle-l"></div>
+    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none">${escHtml(t.name)}</span>
+    <div class="bar-handle-r"></div>
+  `;
+
+  bar.addEventListener('click', e => {
+    if (e.target.classList.contains('bar-handle-l') || e.target.classList.contains('bar-handle-r')) return;
+    openEditModal(t.id);
+  });
+
+  bar.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('bar-handle-l') || e.target.classList.contains('bar-handle-r')) return;
+    e.preventDefault();
+    const sx = e.clientX, os = new Date(t.start), oe = new Date(t.end);
+    let _moved = false;
+    const onMove = ev => {
+      _moved = true;
+      const delta = Math.round((ev.clientX - sx) / DAY_W);
+      const ns = new Date(os); ns.setDate(ns.getDate() + delta);
+      const ne = new Date(oe); ne.setDate(ne.getDate() + delta);
+      t.start = ns; t.end = ne; render();
+    };
+    const onUp = () => {
+      if (_moved) saveSnapshot();
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+  });
+
+  bar.querySelectorAll('.bar-handle-l,.bar-handle-r').forEach(h => {
+    h.addEventListener('mousedown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const side = h.classList.contains('bar-handle-l') ? 'l' : 'r';
+      const sx = e.clientX, os = new Date(t.start), oe = new Date(t.end);
+      let _resized = false;
+      const onMove = ev => {
+        _resized = true;
+        const delta = Math.round((ev.clientX - sx) / DAY_W);
+        if (side === 'l') { const ns = new Date(os); ns.setDate(ns.getDate() + delta); if (ns < t.end) t.start = ns; }
+        else              { const ne = new Date(oe); ne.setDate(ne.getDate() + delta); if (ne > t.start) t.end = ne; }
+        render();
+      };
+      const onUp = () => {
+        if (_resized) saveSnapshot();
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+      };
+      document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+    });
+  });
+  return bar;
+}
+
+// ─── DEP RENDER (initial pass - alignment done in syncRowHeights) ───
+function renderDeps() { /* handled by renderDepsAligned after syncRowHeights */ }
+
+function renderTodayLine() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const off = Math.round((today - viewStart) / 86400000);
+  const line = document.getElementById('today-line');
+  if (off >= 0 && off < viewDays) {
+    line.style.left    = (off * DAY_W + DAY_W / 2) + 'px';
+    line.style.display = 'block';
+    line.style.top     = getHeaderH() + 'px';
+  } else { line.style.display = 'none'; }
+}
+
+(function scheduleMidnightRefresh() {
+  const now = new Date();
+  const msToMid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  setTimeout(() => { render(); scheduleMidnightRefresh(); }, msToMid);
+})();
+
+// ═══════════════════════════════════════════
+//  GROUP ACTIONS
+// ═══════════════════════════════════════════
+function toggleGroup(id) {
+  saveSnapshot();
+  const g = groups.find(x => x.id === id);
+  if (g) { g.collapsed = !g.collapsed; render(); }
+}
+
+function toggleGroupBar(id, val) {
+  saveSnapshot();
+  const g = groups.find(x => x.id === id);
+  if (g) { g.showBar = val; render(); }
+}
+
+function deleteGroup(id) {
+  saveSnapshot();
+  // unassign tasks from this group
+  tasks.forEach(t => { if (t.groupId === id) t.groupId = null; });
+  groups = groups.filter(g => g.id !== id);
+  render();
+}
+
+// ═══════════════════════════════════════════
+//  MODAL: ADD/EDIT GROUP
+// ═══════════════════════════════════════════
+function openAddGroupModal() {
+  editingGid = null;
+  document.getElementById('gmodal-title').textContent = 'Add Group';
+  document.getElementById('gm-name').value = '';
+  document.getElementById('gm-showbar').checked = true;
+  document.getElementById('group-modal').style.display = 'flex';
+  document.getElementById('gm-name').focus();
+}
+
+function openEditGroupModal(id) {
+  const g = groups.find(x => x.id === id);
+  if (!g) return;
+  editingGid = id;
+  document.getElementById('gmodal-title').textContent = 'Edit Group';
+  document.getElementById('gm-name').value  = g.name;
+  document.getElementById('gm-showbar').checked = g.showBar;
+  document.getElementById('group-modal').style.display = 'flex';
+  document.getElementById('gm-name').focus();
+}
+
+function confirmGroup() {
+  const name = document.getElementById('gm-name').value.trim();
+  if (!name) { showToast('Please enter a group name'); return; }
+  const showBar = document.getElementById('gm-showbar').checked;
+  saveSnapshot();
+  if (editingGid) {
+    const g = groups.find(x => x.id === editingGid);
+    g.name = name; g.showBar = showBar;
+  } else {
+    groups.push({ id: idCounter++, name, collapsed: false, showBar });
+  }
+  closeGroupModal(); render();
+}
+
+function closeGroupModal() {
+  document.getElementById('group-modal').style.display = 'none';
+  editingGid = null;
+}
+
+// ═══════════════════════════════════════════
+//  MODAL: ADD/EDIT TASK
+// ═══════════════════════════════════════════
+function populateGroupSelect(preselect) {
+  const sel = document.getElementById('m-group');
+  sel.innerHTML = '<option value="">— No group —</option>';
+  groups.forEach(g => {
+    const opt = document.createElement('option');
+    opt.value = g.id; opt.textContent = g.name;
+    if (preselect && preselect == g.id) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function openAddModal(preGroupId) {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add Task';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const end   = new Date(today); end.setDate(end.getDate() + 6);
+  document.getElementById('m-name').value  = '';
+  document.getElementById('m-start').value = toInputDate(today);
+  document.getElementById('m-end').value   = toInputDate(end);
+  selectedColor = CANDY[tasks.length % CANDY.length];
+  populateGroupSelect(preGroupId || null);
+  buildColorSwatches();
+  calcDuration();
+  document.getElementById('task-modal').style.display = 'flex';
+  document.getElementById('m-name').focus();
+}
+
+function openAddModalInGroup(groupId) { openAddModal(groupId); }
+
+function openEditModal(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Edit Task';
+  document.getElementById('m-name').value  = t.name;
+  document.getElementById('m-start').value = toInputDate(t.start);
+  document.getElementById('m-end').value   = toInputDate(t.end);
+  selectedColor = t.color;
+  populateGroupSelect(t.groupId);
+  buildColorSwatches();
+  calcDuration();
+  document.getElementById('task-modal').style.display = 'flex';
+  document.getElementById('m-name').focus();
+}
+
+function buildColorSwatches() {
+  const wrap = document.getElementById('color-swatches');
+  wrap.innerHTML = '';
+  CANDY.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (c === selectedColor ? ' selected' : '');
+    sw.style.background = c;
+    sw.onclick = () => { selectedColor = c; wrap.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('selected', s.style.background === c)); };
+    wrap.appendChild(sw);
+  });
+  const lbl = document.createElement('label');
+  lbl.style.cssText = 'display:flex;align-items:center;cursor:pointer';
+  const ci = document.createElement('input');
+  ci.type = 'color'; ci.value = selectedColor;
+  ci.style.cssText = 'width:26px;height:26px;border-radius:50%;border:2px solid var(--border);cursor:pointer;padding:0';
+  ci.oninput = () => { selectedColor = ci.value; wrap.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected')); };
+  lbl.appendChild(ci); wrap.appendChild(lbl);
+}
+
+function calcDuration() {
+  const s = document.getElementById('m-start').value;
+  const e = document.getElementById('m-end').value;
+  if (s && e) {
+    const d = Math.round((new Date(e) - new Date(s)) / 86400000) + 1;
+    document.getElementById('m-dur').value = d > 0 ? d + ' days' : 'Invalid range';
+  } else {
+    document.getElementById('m-dur').value = '—';
+  }
+}
+
+function confirmTask() {
+  const name  = document.getElementById('m-name').value.trim();
+  const start = new Date(document.getElementById('m-start').value);
+  const end   = new Date(document.getElementById('m-end').value);
+  const gid   = document.getElementById('m-group').value;
+  const groupId = gid ? parseInt(gid) : null;
+
+  if (!name)             { showToast('Please enter a task name'); return; }
+  if (isNaN(start) || isNaN(end) || end < start) { showToast('Invalid dates'); return; }
+
+  saveSnapshot();
+  if (editingId) {
+    const t = tasks.find(x => x.id === editingId);
+    t.name = name; t.start = start; t.end = end; t.color = selectedColor; t.groupId = groupId;
+  } else {
+    tasks.push({ id: idCounter++, name, start, end, color: selectedColor, groupId });
+  }
+  closeTaskModal(); render();
+}
+
+function closeTaskModal() {
+  document.getElementById('task-modal').style.display = 'none';
+  editingId = null;
+}
+
+function deleteTask(id) {
+  saveSnapshot();
+  tasks = tasks.filter(t => t.id !== id);
+  delete deps[id];
+  Object.keys(deps).forEach(k => {
+    deps[k] = deps[k].filter(p => p !== id);
+    if (!deps[k].length) delete deps[k];
+  });
+  render();
+}
+
+// ═══════════════════════════════════════════
+//  DEPENDENCY MODAL
+// ═══════════════════════════════════════════
+function openDepModal() {
+  const sel = document.getElementById('dep-target-select');
+  sel.innerHTML = tasks.map(t => `<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
+  renderDepList();
+  document.getElementById('dep-modal').style.display = 'flex';
+}
+function renderDepList() {
+  const targetId = parseInt(document.getElementById('dep-target-select').value);
+  const list = document.getElementById('dep-task-list');
+  const cur  = deps[targetId] || [];
+  list.innerHTML = '';
+  tasks.filter(t => t.id !== targetId).forEach(t => {
+    const item = document.createElement('div');
+    item.className = 'dep-task-item';
+    item.innerHTML = `
+      <input type="checkbox" id="dep-cb-${t.id}" value="${t.id}" ${cur.includes(t.id) ? 'checked' : ''}>
+      <div style="width:9px;height:9px;border-radius:50%;background:${t.color};flex-shrink:0"></div>
+      <label for="dep-cb-${t.id}" style="cursor:pointer;flex:1">${escHtml(t.name)}</label>
+    `;
+    list.appendChild(item);
+  });
+  if (!tasks.filter(t => t.id !== targetId).length)
+    list.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:8px">No other tasks.</div>';
+}
+function saveDepModal() {
+  const targetId = parseInt(document.getElementById('dep-target-select').value);
+  const checked  = [...document.querySelectorAll('#dep-task-list input[type=checkbox]:checked')].map(cb => parseInt(cb.value));
+  saveSnapshot();
+  if (checked.length) deps[targetId] = checked; else delete deps[targetId];
+  closeDepModal(); render();
+}
+function closeDepModal() { document.getElementById('dep-modal').style.display = 'none'; }
+
+// ═══════════════════════════════════════════
+//  IMPORT / EXPORT
+// ═══════════════════════════════════════════
+function exportJSON() {
+  const data = {
+    tasks:  tasks.map(t => ({ ...t, start: t.start.toISOString(), end: t.end.toISOString() })),
+    groups, deps, idCounter
+  };
+  document.getElementById('json-export-text').value = JSON.stringify(data, null, 2);
+  document.getElementById('json-export-modal').style.display = 'flex';
+}
+function copyJSON() {
+  const ta = document.getElementById('json-export-text');
+  ta.select();
+  try { document.execCommand('copy'); showToast('Copied!'); }
+  catch { showToast('Select all and copy manually (Ctrl+A, Ctrl+C)'); }
+}
+function openImportModal() {
+  document.getElementById('json-import-text').value = '';
+  document.getElementById('json-import-modal').style.display = 'flex';
+  document.getElementById('json-import-text').focus();
+}
+function confirmImport() {
+  const raw = document.getElementById('json-import-text').value.trim();
+  if (!raw) { showToast('Please paste JSON first'); return; }
+  try {
+    const data = JSON.parse(raw);
+    tasks  = (data.tasks  || []).map(t => ({ ...t, start: new Date(t.start), end: new Date(t.end) }));
+    groups = data.groups || [];
+    deps   = data.deps   || {};
+    idCounter = data.idCounter || Math.max(...tasks.map(t => t.id), ...groups.map(g => g.id), 0) + 1;
+    undoStack = []; redoStack = [];
+    document.getElementById('json-import-modal').style.display = 'none';
+    render(); showToast('Chart imported!');
+  } catch { showToast('Invalid JSON'); }
+}
+
+// ═══════════════════════════════════════════
+//  EXPORT PDF / PRINT
+// ═══════════════════════════════════════════
+async function exportPDF() {
+  showToast('Rendering…');
+  const canvas   = buildChartCanvas();
+  const imgData  = canvas.toDataURL('image/png');
+  document.getElementById('pdf-preview-img').src = imgData;
+  document.getElementById('pdf-modal').style.display = 'flex';
+}
+function printChart() {
+  const imgData = document.getElementById('pdf-preview-img').src;
+  const iframe  = document.getElementById('print-frame');
+  iframe.style.display = 'block';
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff}img{width:100%;display:block}@page{margin:8mm;size:auto}</style></head><body><img src="${imgData}"></body></html>`);
+  doc.close();
+  iframe.contentWindow.focus();
+  iframe.contentWindow.print();
+  setTimeout(() => { iframe.style.display = 'none'; }, 2000);
+}
+
+// ─── canvas rendering ───
+function wrapText(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line.length > 0) { lines.push(line); line = ch; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function buildChartCanvas() {
+  const totalW   = viewDays * DAY_W;
+  const headerH  = getHeaderH();
+  const baseRowH = 44;
+  const sideW    = 480;
+  const nameColX = 52, nameColW = 170, lineH = 16, vPad = 10;
+
+  const offCtx = document.createElement('canvas').getContext('2d');
+  offCtx.font  = '12px monospace';
+
+  const rows = buildChartRowItems();
+
+  // Phase 1: measure heights
+  const rowHeights = rows.map(row => {
+    let name = row.type === 'group' ? row.group.name : row.task.name;
+    const lines = wrapText(offCtx, name, nameColW);
+    return Math.max(baseRowH, lines.length * lineH + vPad * 2);
+  });
+
+  const rowY = [];
+  let cumY = 0;
+  rowHeights.forEach(h => { rowY.push(cumY); cumY += h; });
+  const totalRowsH = cumY;
+  const totalH     = headerH + totalRowsH + 10;
+
+  // Phase 2: draw
+  const dpr = 2;
+  const canvas  = document.createElement('canvas');
+  canvas.width  = (sideW + totalW) * dpr;
+  canvas.height = totalH * dpr;
+  const ctx     = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  ctx.fillStyle = '#fffdf9';
+  ctx.fillRect(0, 0, sideW + totalW, totalH);
+
+  // sidebar header
+  ctx.fillStyle = '#f0ebe3';
+  ctx.fillRect(0, 0, sideW, baseRowH);
+  ctx.font = '500 10px monospace'; ctx.fillStyle = '#8a7a6a';
+  [[6,'#'],[52,'Name'],[224,'Start'],[316,'End'],[406,'Days']].forEach(([x,l]) => ctx.fillText(l, x, baseRowH/2+4));
+
+  // sidebar rows
+  rows.forEach((row, idx) => {
+    const rh = rowHeights[idx];
+    const ry = headerH + rowY[idx];
+    const isGroup = row.type === 'group';
+
+    ctx.fillStyle = isGroup ? '#f0ebe3' : (idx % 2 === 0 ? '#fffdf9' : '#faf6f0');
+    ctx.fillRect(0, ry, sideW, rh);
+    if (isGroup) { ctx.fillStyle = '#2a2118'; ctx.fillRect(0, ry + rh - 2, sideW, 2); }
+
+    const midY = ry + rh / 2;
+    const label = row.type === 'group' ? row.gNum + '.' : row.label;
+    ctx.fillStyle = '#8a7a6a'; ctx.font = '11px monospace';
+    ctx.fillText(label, 10, midY + 4);
+
+    const name  = isGroup ? row.group.name : row.task.name;
+    const color = isGroup ? '#666' : row.task.color;
+
+    if (!isGroup) {
+      ctx.beginPath(); ctx.arc(42, ry + vPad + lineH/2, 5, 0, Math.PI*2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    ctx.fillStyle = isGroup ? '#2a2118' : '#2a2118';
+    ctx.font = isGroup ? '600 12px monospace' : '12px monospace';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(nameColX, ry, nameColW, rh); ctx.clip();
+    const lines = wrapText(ctx, name, nameColW);
+    lines.forEach((line, li) => ctx.fillText(line, nameColX, ry + vPad + li * lineH + 12));
+    ctx.restore();
+
+    ctx.fillStyle = '#8a7a6a'; ctx.font = '11px monospace';
+    if (isGroup) {
+      const ch = row.children;
+      if (ch.length) {
+        let mn = ch[0].start, mx = ch[0].end;
+        ch.forEach(t => { if (t.start < mn) mn = t.start; if (t.end > mx) mx = t.end; });
+        const d = Math.round((mx - mn) / 86400000) + 1;
+        ctx.fillText(fmtDate(mn), 224, midY+4);
+        ctx.fillText(fmtDate(mx), 316, midY+4);
+        ctx.fillText(d+'d',       406, midY+4);
+      }
+    } else {
+      const dur = Math.round((row.task.end - row.task.start) / 86400000) + 1;
+      ctx.fillText(fmtDate(row.task.start), 224, midY+4);
+      ctx.fillText(fmtDate(row.task.end),   316, midY+4);
+      ctx.fillText(dur+'d',                 406, midY+4);
+    }
+  });
+
+  // sidebar grid
+  ctx.strokeStyle = '#e0d8cf'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sideW,0); ctx.lineTo(sideW,totalH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,baseRowH); ctx.lineTo(sideW,baseRowH); ctx.stroke();
+  rows.forEach((_,idx) => {
+    const y = headerH + rowY[idx] + rowHeights[idx];
+    ctx.strokeStyle = rows[idx].type==='group' ? '#c0b8b0' : '#e0d8cf';
+    ctx.lineWidth   = rows[idx].type==='group' ? 1.5 : 0.5;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(sideW,y); ctx.stroke();
+  });
+  [220,312,400].forEach(cx => {
+    ctx.strokeStyle='#e0d8cf'; ctx.lineWidth=0.5;
+    ctx.beginPath(); ctx.moveTo(cx,baseRowH); ctx.lineTo(cx,totalH); ctx.stroke();
+  });
+
+  // chart area
+  const ox = sideW;
+  ctx.fillStyle='#2a2118'; ctx.fillRect(ox,0,totalW,20);
+  ctx.fillStyle='#3d3025'; ctx.fillRect(ox,20,totalW,26);
+  if (headerH > 46) { ctx.fillStyle='#f0ebe3'; ctx.fillRect(ox,46,totalW,20); }
+
+  // years
+  let yGrps=[],cY=null,yc=0;
+  for(let i=0;i<viewDays;i++){const d=new Date(viewStart);d.setDate(d.getDate()+i);if(cY!==d.getFullYear()){if(cY!==null)yGrps.push({y:cY,count:yc});cY=d.getFullYear();yc=0;}yc++;}
+  yGrps.push({y:cY,count:yc});
+  ctx.fillStyle='#ccc'; ctx.font='600 10px monospace';
+  let xp=ox; yGrps.forEach(g=>{ctx.fillText(g.y,xp+6,14);xp+=g.count*DAY_W;});
+
+  // months
+  let mGrps=[],cM=null,mc=0,ml='';
+  for(let i=0;i<viewDays;i++){const d=new Date(viewStart);d.setDate(d.getDate()+i);const key=d.getFullYear()+'-'+d.getMonth();if(cM!==key){if(cM!==null)mGrps.push({label:ml,count:mc});cM=key;mc=0;ml=d.toLocaleString('en',{month:'short'})+" '"+String(d.getFullYear()).slice(2);}mc++;}
+  mGrps.push({label:ml,count:mc});
+  ctx.fillStyle='#aaa'; ctx.font='10px monospace'; xp=ox;
+  mGrps.forEach(g=>{if(g.count>=3)ctx.fillText(g.label,xp+4,38);xp+=g.count*DAY_W;});
+
+  // day columns
+  for(let i=0;i<viewDays;i++){
+    const d=new Date(viewStart);d.setDate(d.getDate()+i);const wd=d.getDay();const dx=ox+i*DAY_W;
+    if(wd===0||wd===6){ctx.fillStyle='rgba(0,0,0,0.04)';ctx.fillRect(dx,headerH,DAY_W,totalRowsH);if(headerH>46){ctx.fillStyle='#e8e2d8';ctx.fillRect(dx,46,DAY_W,20);}}
+    if(headerH>46&&d.getTime()===today.getTime()){ctx.fillStyle='#ff6b9d';ctx.fillRect(dx,46,DAY_W,20);}
+    if(headerH>46){ctx.fillStyle=d.getTime()===today.getTime()?'#fff':'#8a7a6a';ctx.font='9px monospace';const ds=String(d.getDate());const tw=ctx.measureText(ds).width;ctx.fillText(ds,dx+(DAY_W-tw)/2,60);}
+    ctx.strokeStyle='#e0d8cf';ctx.lineWidth=0.5;ctx.beginPath();ctx.moveTo(dx+DAY_W,headerH);ctx.lineTo(dx+DAY_W,totalH);ctx.stroke();
+  }
+
+  // row separators
+  rows.forEach((_,idx)=>{
+    const y=headerH+rowY[idx]+rowHeights[idx];
+    ctx.strokeStyle=rows[idx].type==='group'?'#c0b8b0':'#e0d8cf';
+    ctx.lineWidth  =rows[idx].type==='group'?1.5:0.5;
+    ctx.beginPath();ctx.moveTo(ox,y);ctx.lineTo(ox+totalW,y);ctx.stroke();
+  });
+
+  // bars
+  rows.forEach((row,idx)=>{
+    const rh=rowHeights[idx]; const ry=headerH+rowY[idx];
+    if(row.type==='group'){
+      if(!row.group.showBar||!row.children.length)return;
+      let mn=row.children[0].start,mx=row.children[0].end;
+      row.children.forEach(t=>{if(t.start<mn)mn=t.start;if(t.end>mx)mx=t.end;});
+      const bx=ox+Math.round((mn-viewStart)/86400000)*DAY_W+2;
+      const bw=(Math.round((mx-mn)/86400000)+1)*DAY_W-4;
+      const by=ry+rh/2-5; const bh=10;
+      ctx.fillStyle=row.children[0].color+'55';
+      ctx.fillRect(bx+8,by,bw-16,bh);
+      ctx.fillStyle=row.children[0].color+'bb';
+      ctx.fillRect(bx,by-5,4,bh+10);
+      ctx.fillRect(bx+bw-4,by-5,4,bh+10);
+      ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.font='600 10px monospace';
+      ctx.save(); ctx.beginPath(); ctx.rect(bx+12,by-6,bw-24,bh+12); ctx.clip();
+      ctx.fillText(row.group.name,bx+12,ry+rh/2+4); ctx.restore();
+    } else {
+      const t=row.task;
+      const bx=ox+Math.round((t.start-viewStart)/86400000)*DAY_W+2;
+      const dur=Math.round((t.end-t.start)/86400000)+1;
+      const bw=dur*DAY_W-4; const barH=Math.min(30,rh-14);
+      const by=ry+(rh-barH)/2;
+      ctx.shadowColor='rgba(0,0,0,0.15)'; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+      roundRect(ctx,bx,by,bw,barH,6); ctx.fillStyle=t.color; ctx.fill();
+      ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.font='500 11px monospace';
+      ctx.save(); ctx.beginPath(); ctx.rect(bx+2,by,bw-4,barH); ctx.clip();
+      ctx.fillText(t.name,bx+8,by+barH/2+4); ctx.restore();
+    }
+  });
+
+  // dependency arrows
+  const yCenters={};
+  rows.forEach((row,idx)=>{
+    if(row.type==='task') yCenters[row.task.id]=headerH+rowY[idx]+rowHeights[idx]/2;
+  });
+  Object.entries(deps).forEach(([tid,preds])=>{
+    preds.forEach(pid=>{
+      const y1=yCenters[pid],y2=yCenters[tid];
+      const pred=tasks.find(t=>t.id==pid),targ=tasks.find(t=>t.id==tid);
+      if(y1==null||y2==null||!pred||!targ)return;
+      const x1=ox+(Math.round((pred.end-viewStart)/86400000)+1)*DAY_W;
+      const x2=ox+Math.round((targ.start-viewStart)/86400000)*DAY_W;
+      const mid=(x1+x2)/2;
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.bezierCurveTo(mid,y1,mid,y2,x2,y2);
+      ctx.strokeStyle='rgba(42,33,24,0.4)';ctx.lineWidth=1.5;ctx.setLineDash([5,3]);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-7,y2-4);ctx.lineTo(x2-7,y2+4);
+      ctx.closePath();ctx.fillStyle='rgba(42,33,24,0.4)';ctx.fill();
+    });
+  });
+
+  // today line
+  const tOff=Math.round((today-viewStart)/86400000);
+  if(tOff>=0&&tOff<viewDays){const lx=ox+tOff*DAY_W+DAY_W/2;ctx.strokeStyle='rgba(255,107,157,0.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx,headerH);ctx.lineTo(lx,totalH);ctx.stroke();}
+
+  return canvas;
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();
+}
+
+// ═══════════════════════════════════════════
+//  SIDEBAR RESIZE
+// ═══════════════════════════════════════════
+function setupSidebarResize() {
+  const handle  = document.getElementById('sidebar-resize');
+  const sidebar = document.getElementById('sidebar');
+  let dragging = false, startX = 0, startW = 0;
+  handle.addEventListener('mousedown', e => { dragging=true; startX=e.clientX; startW=sidebar.offsetWidth; handle.classList.add('dragging'); e.preventDefault(); });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const nw = Math.max(180, Math.min(window.innerWidth*0.7, startW+e.clientX-startX));
+    sidebar.style.width = nw + 'px';
+    document.documentElement.style.setProperty('--sidebar-w', nw+'px');
+  });
+  document.addEventListener('mouseup', () => { if(dragging){dragging=false;handle.classList.remove('dragging');} });
+}
+
+// ═══════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════
+function fmtDate(d) {
+  if (!(d instanceof Date)) return '—';
+  return d.toLocaleDateString('en',{month:'short',day:'numeric',year:'2-digit'});
+}
+function toInputDate(d) { return d.toISOString().slice(0,10); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeTaskModal(); closeGroupModal(); closeDepModal(); }
+  if ((e.metaKey||e.ctrlKey) && e.key==='Enter') {
+    if (document.getElementById('task-modal').style.display!=='none')  confirmTask();
+    if (document.getElementById('group-modal').style.display!=='none') confirmGroup();
+  }
+  if ((e.metaKey||e.ctrlKey) && !e.shiftKey && e.key==='z') { e.preventDefault(); undoAction(); }
+  if ((e.metaKey||e.ctrlKey) && (e.key==='y' || (e.shiftKey && e.key==='z'))) { e.preventDefault(); redoAction(); }
+});
+
+document.getElementById('chart-wrap').addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  if (e.deltaY < 0) zoomIn(); else zoomOut();
+}, { passive: false });
+
+// ═══════════════════════════════════════════
+//  UNDO / REDO
+// ═══════════════════════════════════════════
+function getState() {
+  return JSON.stringify({
+    tasks:  tasks.map(t => ({ ...t, start: t.start.toISOString(), end: t.end.toISOString() })),
+    groups, deps, idCounter
+  });
+}
+
+function applyState(json) {
+  const d = JSON.parse(json);
+  tasks     = d.tasks.map(t => ({ ...t, start: new Date(t.start), end: new Date(t.end) }));
+  groups    = d.groups;
+  deps      = d.deps;
+  idCounter = d.idCounter;
+}
+
+function saveSnapshot() {
+  const snap = getState();
+  if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+  undoStack.push(snap);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack = [];
+}
+
+function undoAction() {
+  if (!undoStack.length) { showToast('Nothing to undo'); return; }
+  redoStack.push(getState());
+  applyState(undoStack.pop());
+  render();
+  showToast('Undo ↩');
+}
+
+function redoAction() {
+  if (!redoStack.length) { showToast('Nothing to redo'); return; }
+  undoStack.push(getState());
+  applyState(redoStack.pop());
+  render();
+  showToast('Redo ↪');
+}
+
+// ═══════════════════════════════════════════
+//  AUTO-SAVE TO LOCALSTORAGE
+// ═══════════════════════════════════════════
+function markDirty() {
+  _dirty = true;
+  trySave();
+}
+
+function trySave() {
+  if (!_dirty) return;
+  const stateJSON = getState();
+  const full = stateJSON + '||Z=' + DAY_W;
+  if (full === _lastSavedJSON) { _dirty = false; return; }
+  try {
+    localStorage.setItem(STORAGE_KEY, full);
+    _lastSavedJSON = full;
+    _dirty = false;
+    updateSaveStatus(true);
+  } catch(e) {
+    updateSaveStatus(false, 'Save failed');
+  }
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const sep = raw.lastIndexOf('||Z=');
+    const stateJSON = sep >= 0 ? raw.slice(0, sep) : raw;
+    const zoomVal   = sep >= 0 ? parseInt(raw.slice(sep + 4)) : DAY_W_DEFAULT;
+    applyState(stateJSON);
+    DAY_W = (Number.isFinite(zoomVal) && zoomVal >= 8 && zoomVal <= 80) ? zoomVal : DAY_W_DEFAULT;
+    _lastSavedJSON = raw;
+    return true;
+  } catch(e) { return false; }
+}
+
+function updateSaveStatus(justSaved, errMsg) {
+  const el = document.getElementById('save-status');
+  if (!el) return;
+  if (errMsg) {
+    el.textContent = '⚠ Save failed'; el.style.color = '#e05555'; return;
+  }
+  if (justSaved) {
+    el.textContent = '✓ Saved'; el.style.color = '#3a9e6a';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => {
+      el.textContent = 'Auto-saved'; el.style.color = 'rgba(42,33,24,0.32)';
+    }, 2000);
+  } else {
+    el.textContent = 'Auto-saved'; el.style.color = 'rgba(42,33,24,0.32)';
+  }
+}
+
+// ═══════════════════════════════════════════
+//  ZOOM
+// ═══════════════════════════════════════════
+function zoomIn() {
+  const next = ZOOM_STEPS.find(v => v > DAY_W);
+  if (!next) { showToast('Maximum zoom'); return; }
+  DAY_W = next; updateZoomLabel(); render();
+}
+
+function zoomOut() {
+  const prev = [...ZOOM_STEPS].reverse().find(v => v < DAY_W);
+  if (prev === undefined) { showToast('Minimum zoom'); return; }
+  DAY_W = prev; updateZoomLabel(); render();
+}
+
+function updateZoomLabel() {
+  const el = document.getElementById('zoom-label');
+  if (el) el.textContent = Math.round(DAY_W / DAY_W_DEFAULT * 100) + '%';
+  _dirty = true; trySave();
+}
+
+init();
+</script>
+<div id="save-status" style="
+  position:fixed; bottom:14px; right:18px; z-index:500;
+  font-family:'DM Mono',monospace; font-size:10.5px;
+  color:rgba(42,33,24,0.38); pointer-events:none;
+  background:rgba(255,253,249,0.82); backdrop-filter:blur(4px);
+  padding:3px 9px; border-radius:20px;
+  border:1px solid rgba(224,216,207,0.6);
+  transition:color 0.4s, opacity 0.4s;
+">—</div>
+</body>
+</html>
